@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Phone Sender - Chia sẻ màn hình</title>
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+<style>
+  body { font-family: sans-serif; text-align: center; padding: 20px; background: #111; color: #fff; }
+  h2 { color: #f39c12; }
+  #roomId { font-size: 40px; font-weight: bold; color: #2ecc71; letter-spacing: 5px; margin: 20px 0; }
+  button { padding: 15px 30px; font-size: 18px; border: none; border-radius: 8px; background: #3498db; color: white; font-weight: bold; }
+  .status { margin-top: 20px; color: #aaa; font-size: 14px; }
+</style>
+</head>
+<body>
+  <h2>📱 Điện thoại chia sẻ màn hình</h2>
+  <p>Nhập mã này vào máy tính:</p>
+  <div id="roomId">------</div>
+  
+  <button id="shareBtn">Bắt đầu chia sẻ màn hình</button>
+  <div class="status" id="status">Chờ kết nối...</div>
+
+<script>
+  // Tạo mã phòng ngẫu nhiên 6 số
+  const roomCode = Math.floor(100000 + Math.random() * 900000).toString();
+  document.getElementById('roomId').innerText = roomCode;
+
+  const peer = new Peer('pool-' + roomCode);
+  let stream = null;
+
+  peer.on('open', (id) => {
+    document.getElementById('status').innerText = 'Sẵn sàng kết nối. Mã phòng: ' + roomCode;
+  });
+
+  document.getElementById('shareBtn').addEventListener('click', async () => {
+    try {
+      // Yêu cầu quyền chia sẻ màn hình điện thoại
+      stream = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: 30 },
+        audio: false
+      });
+      document.getElementById('status').innerText = 'Đã lấy được màn hình. Đang chờ máy tính kết nối...';
+    } catch (err) {
+      alert('Lỗi: Bạn phải cho phép chia sẻ màn hình. ' + err.message);
+    }
+  });
+
+  // Khi máy tính gọi tới
+  peer.on('connection', (conn) => {
+    conn.on('open', () => {
+      document.getElementById('status').innerText = '🟢 Máy tính đã kết nối! Đang truyền màn hình...';
+    });
+  });
+
+  peer.on('call', (call) => {
+    if (stream) {
+      call.answer(stream); // Gửi luồng màn hình cho máy tính
+    }
+  });
+</script>
+</body>
+</html>
