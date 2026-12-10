@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<title>PC AI Overlay - Meet/Zoom Reader</title>
+<title>8 Ball Pool - AI Auto Aim (Full Code)</title>
 <script async src="https://docs.opencv.org/4.9.0/opencv.js"></script>
 <style>
     body { margin: 0; background: #111; color: white; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; overflow-x: hidden; }
@@ -19,15 +19,15 @@
     canvas { display: block; max-width: 100%; height: auto; cursor: crosshair; }
     
     #video { display: none; }
-    #status-bar { margin-top: 10px; padding: 8px 15px; background: #222; border-radius: 5px; font-size: 14px; color: #2ecc71; border: 1px solid #444; }
+    #status-bar { margin-top: 10px; padding: 8px 15px; background: #222; border-radius: 5px; font-size: 14px; color: #2ecc71; border: 1px solid #444; min-width: 400px; text-align: center; }
 </style>
 </head>
 <body>
 
-<h2>🎱 8 Ball Pool AI Overlay (Meet/Zoom)</h2>
+<h2>🎱 8 Ball Pool AI Overlay (Bản Full)</h2>
 
 <div class="controls">
-    <button id="btnStart">1. Chọn cửa sổ Meet/Zoom</button>
+    <button id="btnStart">1. Chọn cửa sổ Video (Meet/Zoom)</button>
     <button id="btnCalib" disabled>2. 📐 Hiệu chỉnh bàn</button>
     <button id="btnAim" disabled>3. 🎯 Bật AI Ngắm</button>
     <button id="btnReload" onclick="location.reload()">🔄 Làm mới</button>
@@ -52,9 +52,8 @@
     // 1. Nút Chọn cửa sổ Video
     document.getElementById('btnStart').addEventListener('click', async () => {
         try {
-            // Yêu cầu quyền chia sẻ màn hình
             const stream = await navigator.mediaDevices.getDisplayMedia({
-                video: { frameRate: 60 }, // Lấy 60fps cho mượt
+                video: { frameRate: 60 },
                 audio: false
             });
             
@@ -71,7 +70,6 @@
                 requestAnimationFrame(renderLoop);
             };
 
-            // Xử lý khi người dùng bấm nút "Stop Sharing" trên trình duyệt
             stream.getVideoTracks()[0].onended = () => {
                 statusBar.innerText = "Đã dừng chia sẻ video. Hãy làm mới trang.";
                 statusBar.style.color = "#e74c3c";
@@ -80,7 +78,6 @@
                 document.getElementById('btnAim').disabled = true;
                 isAiming = false;
             };
-
         } catch (err) {
             statusBar.innerText = "Lỗi: Bạn chưa chọn cửa sổ video.";
             statusBar.style.color = "#e74c3c";
@@ -104,7 +101,7 @@
     }
     checkCV();
 
-    // 3. Hiệu chỉnh bàn (Click 4 góc)
+    // 3. Hiệu chỉnh bàn
     document.getElementById('btnCalib').addEventListener('click', () => {
         isCalib = true;
         calibPts = [];
@@ -141,10 +138,8 @@
     // 5. Vòng lặp Render
     function renderLoop() {
         if (video.readyState >= 2) {
-            // Vẽ video gốc
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
             
-            // Vẽ các điểm hiệu chỉnh
             if (isCalib || calibPts.length > 0) {
                 ctx.fillStyle = '#f39c12';
                 calibPts.forEach((p, i) => {
@@ -158,7 +153,6 @@
                 });
             }
 
-            // Xử lý AI
             if (isAiming && calibPts.length === 4 && cvReady) {
                 processAI();
             }
@@ -166,34 +160,22 @@
         requestAnimationFrame(renderLoop);
     }
 
-    // 6. Hàm AI Xử lý ảnh (Nhận diện bóng)
+    // 6. Hàm AI Xử lý ảnh
     function processAI() {
-        const T_W = 800, T_H = 400;
         let srcMat = cv.imread(canvas);
-        
-        // Ép phẳng bàn bida
-        let srcTri = cv.matFromArray(4, 1, cv.CV_32FC2, [
-            calibPts[0].x, calibPts[0].y, calibPts[1].x, calibPts[1].y,
-            calibPts[2].x, calibPts[2].y, calibPts[3].x, calibPts[3].y
-        ]);
-        let dstTri = cv.matFromArray(4, 1, cv.CV_32FC2, [0, 0, T_W, 0, T_W, T_H, 0, T_H]);
-        let M = cv.getPerspectiveTransform(srcTri, dstTri);
-        let warped = new cv.Mat();
-        cv.warpPerspective(srcMat, warped, M, new cv.Size(T_W, T_H));
-
         let hsv = new cv.Mat();
-        cv.cvtColor(warped, hsv, cv.COLOR_RGBA2RGB);
+        cv.cvtColor(srcMat, hsv, cv.COLOR_RGBA2RGB);
         cv.cvtColor(hsv, hsv, cv.COLOR_RGB2HSV);
 
-        // Hàm con tìm bóng
-        function findBalls(lower, upper) {
+        function findBalls(lower, upper, strokeColor) {
+            let lowMat = cv.matFromArray(1, 1, cv.CV_8UC4, lower);
+            let highMat = cv.matFromArray(1, 1, cv.CV_8UC4, upper);
             let mask = new cv.Mat();
-            cv.inRange(hsv, new cv.Mat(hsv.rows, hsv.cols, hsv.type(), lower), 
-                            new cv.Mat(hsv.rows, hsv.cols, hsv.type(), upper), mask);
-            
-            let kernel = cv.Mat.ones(3, 3, cv.CV_8U);
-            cv.erode(mask, mask, kernel);
-            cv.dilate(mask, mask, kernel);
+            cv.inRange(hsv, lowMat, highMat, mask);
+
+            let kernel = cv.Mat.ones(5, 5, cv.CV_8U);
+            cv.morphologyEx(mask, mask, cv.MORPH_OPEN, kernel);
+            cv.morphologyEx(mask, mask, cv.MORPH_CLOSE, kernel);
 
             let contours = new cv.MatVector();
             let hierarchy = new cv.Mat();
@@ -203,111 +185,96 @@
             for (let i = 0; i < contours.size(); ++i) {
                 let cnt = contours.get(i);
                 let area = cv.contourArea(cnt);
-                if (area > 80 && area < 2500) {
+                
+                if (area > 50 && area < 8000) {
                     let perimeter = cv.arcLength(cnt, true);
+                    if (perimeter === 0) { cnt.delete(); continue; }
                     let circularity = 4 * Math.PI * area / (perimeter * perimeter);
-                    if (circularity > 0.55) {
+                    
+                    if (circularity > 0.5) {
                         let M_moments = cv.moments(cnt);
                         if (M_moments.m00 > 0) {
-                            balls.push({ x: M_moments.m10 / M_moments.m00, y: M_moments.m01 / M_moments.m00 });
+                            balls.push({ 
+                                x: M_moments.m10 / M_moments.m00, 
+                                y: M_moments.m01 / M_moments.m00 
+                            });
                         }
                     }
                 }
                 cnt.delete();
             }
-            mask.delete(); kernel.delete(); contours.delete(); hierarchy.delete();
+            
+            if (balls.length > 0) {
+                ctx.strokeStyle = strokeColor;
+                ctx.lineWidth = 3;
+                balls.forEach(b => {
+                    ctx.beginPath();
+                    ctx.arc(b.x, b.y, 15, 0, Math.PI * 2);
+                    ctx.stroke();
+                });
+            }
+
+            lowMat.delete(); highMat.delete(); mask.delete(); kernel.delete(); contours.delete(); hierarchy.delete();
             return balls;
         }
 
-        // Tìm bóng trắng, đỏ, vàng, đen
-        let cueBalls = findBalls([0, 0, 200, 0], [180, 40, 255, 255]);
-        let cueBall = cueBalls.length > 0 ? cueBalls[0] : null;
+        // Tìm bóng trắng (viền xanh lá), đỏ (viền đỏ), vàng (viền vàng)
+        let cueBalls = findBalls([0, 0, 200, 0], [180, 30, 255, 255], '#2ecc71'); 
+        let redBalls = findBalls([0, 100, 100, 0], [10, 255, 255, 255], '#e74c3c')
+                        .concat(findBalls([160, 100, 100, 0], [180, 255, 255, 255], '#e74c3c'));
+        let yellowBalls = findBalls([20, 100, 100, 0], [35, 255, 255, 255], '#f1c40f');
 
-        let redBalls = findBalls([0, 100, 100, 0], [10, 255, 255, 255]).concat(
-                        findBalls([160, 100, 100, 0], [180, 255, 255, 255]));
-        let yellowBalls = findBalls([20, 100, 100, 0], [35, 255, 255, 255]);
-        let blackBalls = findBalls([0, 0, 0, 0], [180, 255, 50, 255]);
+        // Tính toán đường ngắm nếu có bóng trắng và đỏ
+        if (cueBalls.length > 0 && redBalls.length > 0) {
+            let cueBall = cueBalls[0];
+            let targetBall = null;
+            let minDist = Infinity;
+            for (let rb of redBalls) {
+                let d = Math.hypot(rb.x - cueBall.x, rb.y - cueBall.y);
+                if (d < minDist && d > 20) { minDist = d; targetBall = rb; }
+            }
 
-        let Minv = new cv.Mat();
-        cv.invert(M, Minv);
+            if (targetBall) {
+                let dx = targetBall.x - cueBall.x;
+                let dy = targetBall.y - cueBall.y;
+                let dist = Math.hypot(dx, dy);
 
-        function toReal(p) {
-            let pt = cv.matFromArray(1, 1, cv.CV_32FC2, [p.x, p.y]);
-            let out = new cv.Mat();
-            cv.perspectiveTransform(pt, out, Minv);
-            let real = { x: out.data32F[0], y: out.data32F[1] };
-            pt.delete(); out.delete();
-            return real;
-        }
-
-        // Vẽ
-        if (cueBall) {
-            let realCue = toReal(cueBall);
-            
-            ctx.beginPath();
-            ctx.arc(realCue.x, realCue.y, 15, 0, Math.PI * 2);
-            ctx.strokeStyle = '#2ecc71';
-            ctx.lineWidth = 3;
-            ctx.stroke();
-
-            if (redBalls.length > 0) {
-                let targetBall = null;
-                let minDist = Infinity;
-                for (let rb of redBalls) {
-                    let d = Math.hypot(rb.x - cueBall.x, rb.y - cueBall.y);
-                    if (d < minDist && d > 20) { minDist = d; targetBall = rb; }
-                }
-
-                if (targetBall) {
-                    let realTarget = toReal(targetBall);
-                    
+                if (dist > 30) {
+                    // Đường nối Cue -> Target
                     ctx.beginPath();
-                    ctx.arc(realTarget.x, realTarget.y, 15, 0, Math.PI * 2);
-                    ctx.strokeStyle = '#e74c3c';
-                    ctx.lineWidth = 3;
+                    ctx.moveTo(cueBall.x, cueBall.y);
+                    ctx.lineTo(targetBall.x, targetBall.y);
+                    ctx.strokeStyle = '#f1c40f';
+                    ctx.lineWidth = 2;
+                    ctx.setLineDash([10, 5]);
                     ctx.stroke();
 
-                    let dx = realTarget.x - realCue.x;
-                    let dy = realTarget.y - realCue.y;
-                    let dist = Math.hypot(dx, dy);
+                    // Ghost ball
+                    let ghostX = targetBall.x - (dx / dist) * 35;
+                    let ghostY = targetBall.y - (dy / dist) * 35;
+                    ctx.beginPath();
+                    ctx.arc(ghostX, ghostY, 15, 0, Math.PI * 2);
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2;
+                    ctx.setLineDash([5, 5]);
+                    ctx.stroke();
 
-                    if (dist > 30) {
-                        // Đường ngắm
-                        ctx.beginPath();
-                        ctx.moveTo(realCue.x, realCue.y);
-                        ctx.lineTo(realTarget.x, realTarget.y);
-                        ctx.strokeStyle = '#f1c40f';
-                        ctx.lineWidth = 2;
-                        ctx.setLineDash([10, 5]);
-                        ctx.stroke();
-
-                        // Ghost ball
-                        let ghostX = realTarget.x - (dx / dist) * 35;
-                        let ghostY = realTarget.y - (dy / dist) * 35;
-                        ctx.beginPath();
-                        ctx.arc(ghostX, ghostY, 15, 0, Math.PI * 2);
-                        ctx.strokeStyle = '#fff';
-                        ctx.lineWidth = 2;
-                        ctx.setLineDash([5, 5]);
-                        ctx.stroke();
-
-                        // Hướng bóng đi
-                        let extX = realTarget.x + (dx / dist) * 300;
-                        let extY = realTarget.y + (dy / dist) * 300;
-                        ctx.beginPath();
-                        ctx.moveTo(realTarget.x, realTarget.y);
-                        ctx.lineTo(extX, extY);
-                        ctx.strokeStyle = '#3498db';
-                        ctx.lineWidth = 2;
-                        ctx.stroke();
-                        ctx.setLineDash([]);
-                    }
+                    // Hướng bóng đi
+                    let extX = targetBall.x + (dx / dist) * 300;
+                    let extY = targetBall.y + (dy / dist) * 300;
+                    ctx.beginPath();
+                    ctx.moveTo(targetBall.x, targetBall.y);
+                    ctx.lineTo(extX, extY);
+                    ctx.strokeStyle = '#3498db';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    ctx.setLineDash([]);
                 }
             }
         }
 
-        Minv.delete(); srcMat.delete(); srcTri.delete(); dstTri.delete(); 
-        M.delete(); warped.delete(); hsv.delete();
+        srcMat.delete();
+        hsv.delete();
     }
 </script>
 </body>
