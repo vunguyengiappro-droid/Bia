@@ -2,238 +2,364 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<title>8 Ball Pool - Auto AI (No Calib)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>8 Ball Pool AI Auto Detect (Fixed)</title>
 <script async src="https://docs.opencv.org/4.9.0/opencv.js"></script>
 <style>
-    body { margin: 0; background: #0a0a0a; color: white; font-family: 'Segoe UI', sans-serif; display: flex; flex-direction: column; align-items: center; overflow-x: hidden; }
-    h2 { margin: 10px; color: #f39c12; font-size: 20px;}
-    .controls { display: flex; gap: 15px; margin-bottom: 15px; }
-    button { padding: 12px 24px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 15px; transition: 0.2s; }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    #btnStart { background: #2ecc71; color: #000; }
-    #btnAim { background: #e74c3c; color: #fff; }
-    
-    #canvas-container { position: relative; border: 3px solid #333; border-radius: 8px; overflow: hidden; background: #000; max-width: 95vw; }
-    canvas { display: block; max-width: 100%; height: auto; }
-    #video { display: none; }
-    #status-bar { margin-top: 10px; padding: 10px 20px; background: #222; border-radius: 5px; font-size: 15px; color: #2ecc71; border: 1px solid #444; font-weight: bold; }
+*{box-sizing:border-box}
+body{ margin:0;background:#101318;color:white;font-family:Arial,sans-serif;text-align:center;}
+h2{color:#f39c12;margin:14px 5px}
+.controls{ display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:10px;}
+button{ border:0;border-radius:7px;padding:11px 15px;font-weight:bold;cursor:pointer;color:white;background:#34495e;}
+button:disabled{opacity:.4}
+#start{background:#27ae60}
+#aim{background:#e74c3c}
+#calib{background:#2980b9}
+#container{ position:relative;width:96%;max-width:1400px;margin:auto;border:2px solid #444;background:#000;border-radius:8px;overflow:hidden;}
+canvas{display:block;width:100%;height:auto}
+#video{display:none}
+#status{ margin:12px auto;padding:12px;width:95%;max-width:800px;background:#222;border:1px solid #444;border-radius:8px;color:#f1c40f;}
+.info{ display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:10px;font-size:13px;color:#ccc}
+.info span{background:#222;padding:7px;border-radius:5px}
 </style>
 </head>
 <body>
 
-<h2>🎱 8 Ball Pool - Tự Động Vẽ (Không cần hiệu chỉnh)</h2>
+<h2>🎱 8 BALL POOL – AI AUTO DETECT</h2>
 
 <div class="controls">
-    <button id="btnStart">1. Chọn cửa sổ iPhone Mirror</button>
-    <button id="btnAim" disabled>2. 🎯 Bật AI Ngắm</button>
+ <button id="start">1. Chọn cửa sổ game</button>
+ <button id="calib" disabled>2. Hiệu chỉnh (Click 6 lỗ)</button>
+ <button id="aim" disabled>3. Bật AI ngắm</button>
+ <button id="reset">Làm mới</button>
 </div>
 
-<div id="canvas-container">
-    <video id="video" autoplay muted></video>
-    <canvas id="canvas"></canvas>
+<div id="container">
+ <video id="video" autoplay muted playsinline></video>
+ <canvas id="canvas"></canvas>
 </div>
 
-<div id="status-bar">Trạng thái: Chờ chọn cửa sổ video...</div>
+<div class="info">
+ <span id="cv">OpenCV: Đang tải...</span>
+ <span id="balls">Bi: 0</span>
+ <span id="fps">AI: Chờ</span>
+</div>
+
+<div id="status">Chọn cửa sổ game để bắt đầu.</div>
 
 <script>
-    const video = document.getElementById('video');
-    const canvas = document.getElementById('canvas');
-    const ctx = canvas.getContext('2d');
-    const statusBar = document.getElementById('status-bar');
+const video=document.getElementById("video");
+const canvas=document.getElementById("canvas");
+const ctx=canvas.getContext("2d");
+const statusBox=document.getElementById("status");
 
-    let isAiming = false, cvReady = false;
+const startBtn=document.getElementById("start");
+const calibBtn=document.getElementById("calib");
+const aimBtn=document.getElementById("aim");
 
-    // 1. Bật Video
-    document.getElementById('btnStart').addEventListener('click', async () => {
-        try {
-            const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: false });
-            video.srcObject = stream;
-            video.play();
-            
-            video.onloadedmetadata = () => {
-                canvas.width = video.videoWidth;
-                canvas.height = video.videoHeight;
-                document.getElementById('btnStart').disabled = true;
-                document.getElementById('btnAim').disabled = false;
-                statusBar.innerText = "Đã nhận video. Bấm Bật AI Ngắm.";
-                statusBar.style.color = "#f39c12";
-                requestAnimationFrame(renderLoop);
-            };
+const off=document.createElement("canvas");
+const offCtx=off.getContext("2d");
 
-            stream.getVideoTracks()[0].onended = () => { location.reload(); };
-        } catch (err) {
-            statusBar.innerText = "Lỗi: Bạn chưa chọn cửa sổ video.";
-            statusBar.style.color = "#e74c3c";
-        }
-    });
+let stream=null;
+let cvReady=false;
+let running=false;
+let aiming=false;
+let calibrating=false;
+let lastProcess=0;
 
-    // 2. Khởi tạo OpenCV
-    function checkCV() {
-        if (typeof cv === 'undefined') { setTimeout(checkCV, 200); return; }
-        if (cv.Mat) { cvReady = true; statusBar.innerText = "OpenCV đã sẵn sàng!"; statusBar.style.color = "#2ecc71"; }
-        else { cv['onRuntimeInitialized'] = () => { cvReady = true; statusBar.innerText = "OpenCV đã sẵn sàng!"; statusBar.style.color = "#2ecc71"; }; }
-    }
-    checkCV();
+let pockets=[]; // Mảng chứa 6 lỗ
+let balls=[];
+let selectedTarget=null;
+let cueBall=null;
+let obstacles=[];
 
-    // 3. Bật/Tắt AI
-    document.getElementById('btnAim').addEventListener('click', () => {
-        isAiming = !isAiming;
-        statusBar.innerText = isAiming ? "🎯 AI ĐANG QUÉT (Tự động)..." : "⏸️ Đã tắt AI.";
-        statusBar.style.color = isAiming ? "#e74c3c" : "#f39c12";
-    });
+let frameCount=0;
+let lastFPS=0;
 
-    // 4. Vòng lặp Render
-    function renderLoop() {
-        if (video.readyState >= 2) {
-            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-            
-            if (isAiming && cvReady) {
-                processAI();
-            }
-        }
-        requestAnimationFrame(renderLoop);
-    }
+const COLORS={
+ cue:"#2ecc71",
+ target:"#e74c3c",
+ yellow:"#f1c40f",
+ path:"#3498db",
+ ghost:"#ffffff",
+ obstacle:"#ff8c00"
+};
 
-    // 5. AI Tự Động Xử Lý
-    function processAI() {
-        let srcMat = cv.imread(canvas);
-        let hsv = new cv.Mat();
-        cv.cvtColor(srcMat, hsv, cv.COLOR_RGBA2RGB);
-        cv.cvtColor(hsv, hsv, cv.COLOR_RGB2HSV);
+function status(text,color="#f1c40f"){
+ statusBox.textContent=text;
+ statusBox.style.color=color;
+}
 
-        // Hàm tìm bóng với độ nhạy cực cao (Dành cho ảnh mờ của iPhone Mirror)
-        function findBalls(lower, upper) {
-            let mask = new cv.Mat();
-            let low = cv.matFromArray(1, 1, cv.CV_8UC4, lower);
-            let high = cv.matFromArray(1, 1, cv.CV_8UC4, upper);
-            cv.inRange(hsv, low, high, mask);
+// OpenCV initialization
+function checkCV(){
+ if(typeof cv==="undefined"){ setTimeout(checkCV,300); return; }
+ if(cv.Mat){ readyCV(); }else{ cv.onRuntimeInitialized=readyCV; }
+}
+function readyCV(){
+ cvReady=true;
+ document.getElementById("cv").textContent="OpenCV: Sẵn sàng";
+ document.getElementById("cv").style.color="#2ecc71";
+ status("OpenCV đã sẵn sàng. Hãy chọn cửa sổ game.");
+}
+checkCV();
 
-            // Làm mịn ảnh để bắt bóng mờ
-            let kernel = cv.Mat.ones(5, 5, cv.CV_8U);
-            cv.morphologyEx(mask, mask, cv.MORPH_CLOSE, kernel);
-            cv.morphologyEx(mask, mask, cv.MORPH_OPEN, kernel);
+// Start screen capture
+startBtn.onclick=async()=>{
+ try{
+  stream=await navigator.mediaDevices.getDisplayMedia({ video:{frameRate:60}, audio:false });
+  video.srcObject=stream;
+  await video.play();
 
-            let contours = new cv.MatVector();
-            let hierarchy = new cv.Mat();
-            cv.findContours(mask, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
+  video.onloadedmetadata=()=>{
+   canvas.width=video.videoWidth;
+   canvas.height=video.videoHeight;
+   off.width=video.videoWidth;
+   off.height=video.videoHeight;
 
-            let balls = [];
-            for (let i = 0; i < contours.size(); ++i) {
-                let cnt = contours.get(i);
-                let area = cv.contourArea(cnt);
-                
-                // Diện tích bóng (Hạ xuống 30px để bắt bóng nhỏ)
-                if (area > 30 && area < 10000) {
-                    let perimeter = cv.arcLength(cnt, true);
-                    if (perimeter > 0) {
-                        let circularity = 4 * Math.PI * area / (perimeter * perimeter);
-                        if (circularity > 0.4) { // Hạ độ tròn xuống 0.4
-                            let M = cv.moments(cnt);
-                            if (M.m00 > 0) {
-                                balls.push({ 
-                                    x: M.m10 / M.m00, 
-                                    y: M.m01 / M.m00,
-                                    r: Math.sqrt(area / Math.PI)
-                                });
-                            }
-                        }
-                    }
-                }
-                cnt.delete();
-            }
-            mask.delete(); kernel.delete(); contours.delete(); hierarchy.delete();
-            low.delete(); high.delete();
-            return balls;
-        }
+   startBtn.disabled=true;
+   calibBtn.disabled=false;
+   running=true;
+   status("Đã kết nối. Hãy click 6 lỗ hoặc bật AI luôn.");
+   requestAnimationFrame(loop);
+  };
 
-        // Tìm bóng Trắng, Đỏ, Vàng, Đen
-        let cueBalls = findBalls([0, 0, 150, 0], [180, 60, 255, 255]); // Hạ V xuống 150 cho dễ bắt
-        let redBalls = findBalls([0, 80, 80, 0], [10, 255, 255, 255]).concat(findBalls([160, 80, 80, 0], [180, 255, 255, 255]));
-        let yellowBalls = findBalls([20, 80, 80, 0], [35, 255, 255, 255]);
+  stream.getVideoTracks()[0].onended=()=>{ location.reload(); };
+ }catch(e){
+  status("Lỗi: "+e.message,"#e74c3c");
+ }
+};
 
-        // Vẽ bóng Trắng
-        if (cueBalls.length > 0) {
-            let cue = cueBalls[0];
-            ctx.beginPath();
-            ctx.arc(cue.x, cue.y, 15, 0, Math.PI * 2);
-            ctx.strokeStyle = '#2ecc71'; // Xanh lá
-            ctx.lineWidth = 3;
-            ctx.stroke();
-        }
+document.getElementById("reset").onclick=()=>{ location.reload(); };
 
-        // Vẽ bóng Đỏ
-        if (redBalls.length > 0) {
-            redBalls.forEach(rb => {
-                ctx.beginPath();
-                ctx.arc(rb.x, rb.y, 15, 0, Math.PI * 2);
-                ctx.strokeStyle = '#e74c3c'; // Đỏ
-                ctx.lineWidth = 2;
-                ctx.stroke();
-            });
-        }
+// Manual Calibration (Click 6 lỗ)
+calibBtn.onclick=()=>{
+ calibrating=true;
+ pockets=[];
+ status("Click lần lượt 6 lỗ trên bàn bida (bất kỳ thứ tự).");
+};
 
-        // Vẽ bóng Vàng
-        if (yellowBalls.length > 0) {
-            yellowBalls.forEach(yb => {
-                ctx.beginPath();
-                ctx.arc(yb.x, yb.y, 15, 0, Math.PI * 2);
-                ctx.strokeStyle = '#f1c40f'; // Vàng
-                ctx.lineWidth = 2;
-                ctx.stroke();
-            });
-        }
+canvas.addEventListener("click",e=>{
+ if(!calibrating)return;
+ const r=canvas.getBoundingClientRect();
+ const x=(e.clientX-r.left)*canvas.width/r.width;
+ const y=(e.clientY-r.top)*canvas.height/r.height;
+ pockets.push({x,y});
 
-        // Nếu tìm thấy cả Trắng và Đỏ -> Vẽ đường ngắm
-        if (cueBalls.length > 0 && redBalls.length > 0) {
-            let cue = cueBalls[0];
-            // Tìm bóng đỏ gần nhất
-            let target = redBalls[0];
-            let minDist = Infinity;
-            redBalls.forEach(rb => {
-                let d = Math.hypot(rb.x - cue.x, rb.y - cue.y);
-                if (d < minDist) { minDist = d; target = rb; }
-            });
+ if(pockets.length===6){
+  calibrating=false;
+  aimBtn.disabled = false;
+  status("Đã chọn đủ 6 lỗ! Bấm Bật AI Ngắm.","#2ecc71");
+ }else{
+  status("Đã chọn "+pockets.length+"/6 lỗ.");
+ }
+});
 
-            let dx = target.x - cue.x;
-            let dy = target.y - cue.y;
-            let dist = Math.hypot(dx, dy);
+aimBtn.onclick=()=>{
+ aiming=!aiming;
+ aimBtn.textContent=aiming?"Tắt AI ngắm":"3. Bật AI ngắm";
+ status(aiming?"AI đang tính đường ngắm...":"Đã tắt AI.");
+};
 
-            if (dist > 30) {
-                // 1. Vẽ đường từ Cue đến Target (Nét đứt vàng)
-                ctx.beginPath();
-                ctx.moveTo(cue.x, cue.y);
-                ctx.lineTo(target.x, target.y);
-                ctx.strokeStyle = '#f1c40f';
-                ctx.lineWidth = 2;
-                ctx.setLineDash([10, 5]);
-                ctx.stroke();
+// Main loop
+function loop(){
+ if(!running)return;
+ if(video.readyState>=2){
+  ctx.drawImage(video,0,0,canvas.width,canvas.height);
+  frameCount++;
+  const now=performance.now();
+  if(now-lastFPS>=1000){
+   document.getElementById("fps").textContent="AI: "+frameCount+" FPS";
+   frameCount=0;
+   lastFPS=now;
+  }
+  // Xử lý AI mỗi 100ms để đỡ lag
+  if(cvReady && now-lastProcess>100){
+   lastProcess=now;
+   try{ processFrame(); }catch(e){ console.error(e); }
+  }
+  drawOverlay();
+ }
+ requestAnimationFrame(loop);
+}
 
-                // 2. Ghost Ball
-                let ghostX = target.x - (dx / dist) * 35;
-                let ghostY = target.y - (dy / dist) * 35;
-                ctx.beginPath();
-                ctx.arc(ghostX, ghostY, 15, 0, Math.PI * 2);
-                ctx.strokeStyle = '#fff';
-                ctx.lineWidth = 2;
-                ctx.setLineDash([5, 5]);
-                ctx.stroke();
+function dist(a,b){ return Math.hypot(a.x-b.x,a.y-b.y); }
 
-                // 3. Hướng bóng target đi (Nét đứt xanh dương)
-                let extX = target.x + (dx / dist) * 300;
-                let extY = target.y + (dy / dist) * 300;
-                ctx.beginPath();
-                ctx.moveTo(target.x, target.y);
-                ctx.lineTo(extX, extY);
-                ctx.strokeStyle = '#3498db';
-                ctx.lineWidth = 2;
-                ctx.stroke();
-                ctx.setLineDash([]);
-            }
-        }
+// Detect balls
+function detectBalls(src){
+ balls=[]; cueBall=null; obstacles=[]; selectedTarget=null;
 
-        srcMat.delete();
-        hsv.delete();
-    }
+ let gray=new cv.Mat();
+ let circles=new cv.Mat();
+
+ try{
+  cv.cvtColor(src,gray,cv.COLOR_RGBA2GRAY);
+  cv.GaussianBlur(gray,gray,new cv.Size(9,9),2,2);
+
+  // Thuật toán tìm bóng: Chỉnh thông số cho ảnh mờ
+  let minR=Math.max(5,Math.round(canvas.width/90));
+  let maxR=Math.max(minR+2,Math.round(canvas.width/30));
+
+  cv.HoughCircles(
+   gray,circles,cv.HOUGH_GRADIENT,
+   1.2, minR*2, 100, 25, // Hạ param2 từ 28 xuống 25 để dễ bắt bóng hơn
+   minR, maxR
+  );
+
+  let hsv=new cv.Mat();
+  cv.cvtColor(src,hsv,cv.COLOR_RGBA2RGB);
+  cv.cvtColor(hsv,hsv,cv.COLOR_RGB2HSV);
+
+  for(let i=0;i<circles.cols;i++){
+   let x=circles.data32F[i*3];
+   let y=circles.data32F[i*3+1];
+   let r=circles.data32F[i*3+2];
+
+   let px=Math.max(0,Math.min(hsv.cols-1,Math.round(x)));
+   let py=Math.max(0,Math.min(hsv.rows-1,Math.round(y)));
+
+   let pixel=hsv.ucharPtr(py,px);
+   let h=pixel[0], s=pixel[1], v=pixel[2];
+   let type="other";
+
+   // Phân loại màu
+   if(v>140 && s<70){ type="cue"; }
+   else if((h<15 || h>165) && s>60){ type="red"; }
+   else if(h>=15 && h<=40 && s>60){ type="yellow"; }
+
+   // Lọc trùng
+   if(balls.some(b=>dist(b,{x,y})<r*1.5))continue;
+   balls.push({x,y,r,type});
+  }
+  hsv.delete();
+ }finally{
+  gray.delete();
+  circles.delete();
+ }
+
+ cueBall=balls.find(b=>b.type==="cue")||null;
+ obstacles=balls.filter(b=>b!==cueBall);
+}
+
+function pointLineDistance(p,a,b){
+ let dx=b.x-a.x,dy=b.y-a.y;
+ let len=dx*dx+dy*dy;
+ if(len===0)return dist(p,a);
+ let t=Math.max(0,Math.min(1, ((p.x-a.x)*dx+(p.y-a.y)*dy)/len ));
+ return dist(p,{x:a.x+t*dx,y:a.y+t*dy});
+}
+
+function isBlocked(a,b,ignore){
+ return obstacles.some(ball=>{
+  if(ball===ignore)return false;
+  return pointLineDistance(ball,a,b)<ball.r*1.5; // Bán kính cản nhỏ lại
+ });
+}
+
+function calculateAim(){
+ selectedTarget=null;
+ if(!cueBall || !pockets.length)return;
+
+ let candidates=balls.filter(b=> b!==cueBall && b.type!=="other" );
+ let bestScore=Infinity;
+ let best=null;
+
+ for(let target of candidates){
+  for(let pocket of pockets){
+   const dx=pocket.x-target.x;
+   const dy=pocket.y-target.y;
+   const d=Math.hypot(dx,dy);
+   if(d<1)continue;
+
+   const ux=dx/d,uy=dy/d;
+   const radius=target.r+cueBall.r;
+   const ghost={ x:target.x-ux*radius, y:target.y-uy*radius };
+
+   if(isBlocked(target,pocket,target) || isBlocked(cueBall,ghost,target)) continue;
+
+   let score=dist(cueBall,ghost)+d*0.3;
+   if(score<bestScore){
+    bestScore=score;
+    best={ target,pocket,ghost, blocked:false, distance:d };
+   }
+  }
+ }
+
+ if(!best && candidates.length>0){
+  let target=candidates.sort((a,b)=>dist(cueBall,a)-dist(cueBall,b))[0];
+  if(target && pockets.length>0){
+   let pocket=pockets.reduce((a,b)=> dist(target,a)<dist(target,b)?a:b );
+   const dx=pocket.x-target.x;
+   const dy=pocket.y-target.y;
+   const d=Math.hypot(dx,dy)||1;
+   best={
+    target,pocket,
+    ghost:{ x:target.x-(dx/d)*(target.r+cueBall.r), y:target.y-(dy/d)*(target.r+cueBall.r) },
+    blocked:true, distance:d
+   };
+  }
+ }
+ selectedTarget=best;
+}
+
+function processFrame(){
+ offCtx.drawImage(video,0,0,off.width,off.height);
+ let src=cv.imread(off);
+ try{
+  detectBalls(src);
+  if(aiming){ calculateAim(); }else{ selectedTarget=null; }
+  document.getElementById("balls").textContent="Bi: "+balls.length;
+ }finally{
+  src.delete();
+ }
+}
+
+function line(a,b,color,width=2,dash=[]){
+ ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y);
+ ctx.strokeStyle=color; ctx.lineWidth=width; ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]);
+}
+function circle(p,r,color,dash=[]){
+ ctx.beginPath(); ctx.arc(p.x,p.y,r,0,Math.PI*2);
+ ctx.strokeStyle=color; ctx.lineWidth=2; ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]);
+}
+
+function drawOverlay(){
+ ctx.save();
+ 
+ // Vẽ 6 lỗ
+ pockets.forEach((p,i)=>{
+  circle(p,9,"#f39c12");
+  ctx.fillStyle="#fff"; ctx.font="bold 13px Arial";
+  ctx.fillText("L"+(i+1),p.x+10,p.y-10);
+ });
+
+ // Vẽ bóng
+ balls.forEach((b,i)=>{
+  let color=b.type==="cue"?COLORS.cue: b.type==="red"?COLORS.target: b.type==="yellow"?COLORS.yellow:"#fff";
+  circle(b,b.r+3,color);
+  ctx.fillStyle="#fff"; ctx.font="11px Arial";
+  ctx.fillText(String(i+1),b.x+b.r+3,b.y);
+ });
+
+ // Vẽ AI Aim
+ if(aiming && cueBall && selectedTarget){
+  const s=selectedTarget, t=s.target, p=s.pocket, g=s.ghost;
+  line(t,p,COLORS.path,3,[10,7]);
+  line(cueBall,g,"#f1c40f",3,[10,6]);
+  circle(g,cueBall.r,COLORS.ghost,[6,5]);
+  circle(g,4,"#f1c40f");
+  circle(t,t.r+7,"#e74c3c");
+  
+  const dx=t.x-g.x, dy=t.y-g.y, d=Math.hypot(dx,dy)||1;
+  line({x:t.x+(dx/d)*t.r,y:t.y+(dy/d)*t.r},{x:t.x+(dx/d)*80,y:t.y+(dy/d)*80},"#2ecc71",2,[5,5]);
+
+  ctx.fillStyle="#fff"; ctx.font="bold 15px Arial";
+  ctx.fillText(s.blocked?"⚠ Có thể bị cản":"✓ Đường thông", 20, 30);
+ }else if(aiming){
+  ctx.fillStyle="#fff"; ctx.font="bold 15px Arial";
+  ctx.fillText(!cueBall?"Không tìm thấy bi cái":"Chưa tìm được bi mục tiêu phù hợp", 20, 30);
+ }
+ ctx.restore();
+}
 </script>
 </body>
 </html>
