@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<title>8 Ball Pool - AI Auto Aim (Full Code)</title>
+<title>8 Ball Pool - AI Auto Aim (6 Lỗ)</title>
 <script async src="https://docs.opencv.org/4.9.0/opencv.js"></script>
 <style>
     body { margin: 0; background: #111; color: white; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; overflow-x: hidden; }
@@ -24,11 +24,11 @@
 </head>
 <body>
 
-<h2>🎱 8 Ball Pool AI Overlay (Bản Full)</h2>
+<h2>🎱 8 Ball Pool AI Overlay (6 Lỗ)</h2>
 
 <div class="controls">
-    <button id="btnStart">1. Chọn cửa sổ Video (Meet/Zoom)</button>
-    <button id="btnCalib" disabled>2. 📐 Hiệu chỉnh bàn</button>
+    <button id="btnStart">1. Chọn cửa sổ Video</button>
+    <button id="btnCalib" disabled>2. 📐 Hiệu chỉnh (Click 6 lỗ)</button>
     <button id="btnAim" disabled>3. 🎯 Bật AI Ngắm</button>
     <button id="btnReload" onclick="location.reload()">🔄 Làm mới</button>
 </div>
@@ -47,16 +47,12 @@
     const statusBar = document.getElementById('status-bar');
 
     let isAiming = false, isCalib = false, cvReady = false;
-    let calibPts = [];
+    let pockets = []; // Mảng chứa tọa độ 6 lỗ
 
-    // 1. Nút Chọn cửa sổ Video
+    // 1. Chọn Video
     document.getElementById('btnStart').addEventListener('click', async () => {
         try {
-            const stream = await navigator.mediaDevices.getDisplayMedia({
-                video: { frameRate: 60 },
-                audio: false
-            });
-            
+            const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 60 }, audio: false });
             video.srcObject = stream;
             video.play();
             
@@ -65,19 +61,12 @@
                 canvas.height = video.videoHeight;
                 document.getElementById('btnStart').disabled = true;
                 document.getElementById('btnCalib').disabled = false;
-                statusBar.innerText = "Đã nhận video. Hãy bấm Hiệu chỉnh bàn.";
+                statusBar.innerText = "Đã nhận video. Hãy bấm Hiệu chỉnh.";
                 statusBar.style.color = "#f39c12";
                 requestAnimationFrame(renderLoop);
             };
 
-            stream.getVideoTracks()[0].onended = () => {
-                statusBar.innerText = "Đã dừng chia sẻ video. Hãy làm mới trang.";
-                statusBar.style.color = "#e74c3c";
-                document.getElementById('btnStart').disabled = false;
-                document.getElementById('btnCalib').disabled = true;
-                document.getElementById('btnAim').disabled = true;
-                isAiming = false;
-            };
+            stream.getVideoTracks()[0].onended = () => { location.reload(); };
         } catch (err) {
             statusBar.innerText = "Lỗi: Bạn chưa chọn cửa sổ video.";
             statusBar.style.color = "#e74c3c";
@@ -87,25 +76,16 @@
     // 2. Khởi tạo OpenCV
     function checkCV() {
         if (typeof cv === 'undefined') { setTimeout(checkCV, 200); return; }
-        if (cv.Mat) {
-            cvReady = true;
-            statusBar.innerText = "OpenCV đã sẵn sàng!";
-            statusBar.style.color = "#2ecc71";
-        } else {
-            cv['onRuntimeInitialized'] = () => {
-                cvReady = true;
-                statusBar.innerText = "OpenCV đã sẵn sàng!";
-                statusBar.style.color = "#2ecc71";
-            };
-        }
+        if (cv.Mat) { cvReady = true; statusBar.innerText = "OpenCV đã sẵn sàng!"; statusBar.style.color = "#2ecc71"; }
+        else { cv['onRuntimeInitialized'] = () => { cvReady = true; statusBar.innerText = "OpenCV đã sẵn sàng!"; statusBar.style.color = "#2ecc71"; }; }
     }
     checkCV();
 
-    // 3. Hiệu chỉnh bàn
+    // 3. Hiệu chỉnh 6 lỗ
     document.getElementById('btnCalib').addEventListener('click', () => {
         isCalib = true;
-        calibPts = [];
-        statusBar.innerText = "Hãy click 4 góc bàn bida (TL -> TR -> PR -> PL)";
+        pockets = [];
+        statusBar.innerText = "Hãy click lần lượt 6 cái lỗ (bất kỳ thứ tự nào).";
         statusBar.style.color = "#3498db";
     });
 
@@ -115,16 +95,18 @@
         const scaleX = canvas.width / rect.width;
         const scaleY = canvas.height / rect.height;
         
-        calibPts.push({
+        pockets.push({
             x: (e.clientX - rect.left) * scaleX,
             y: (e.clientY - rect.top) * scaleY
         });
 
-        if (calibPts.length === 4) {
+        if (pockets.length === 6) {
             isCalib = false;
             document.getElementById('btnAim').disabled = false;
-            statusBar.innerText = "Đã lưu 4 góc! Bấm Bật AI Ngắm.";
+            statusBar.innerText = "Đã lưu 6 lỗ! Bấm Bật AI Ngắm.";
             statusBar.style.color = "#2ecc71";
+        } else {
+            statusBar.innerText = `Đã chọn ${pockets.length}/6 lỗ...`;
         }
     });
 
@@ -140,20 +122,24 @@
         if (video.readyState >= 2) {
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
             
-            if (isCalib || calibPts.length > 0) {
-                ctx.fillStyle = '#f39c12';
-                calibPts.forEach((p, i) => {
+            // Vẽ các lỗ đã chọn
+            if (isCalib || pockets.length > 0) {
+                pockets.forEach((p, i) => {
                     ctx.beginPath();
-                    ctx.arc(p.x, p.y, 8, 0, Math.PI * 2);
+                    ctx.arc(p.x, p.y, 10, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(243, 156, 18, 0.5)';
                     ctx.fill();
-                    ctx.fillStyle = '#000';
-                    ctx.font = 'bold 14px Arial';
-                    ctx.fillText(i + 1, p.x - 4, p.y + 5);
-                    ctx.fillStyle = '#f39c12';
+                    ctx.strokeStyle = '#f39c12';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    
+                    ctx.fillStyle = '#fff';
+                    ctx.font = 'bold 12px Arial';
+                    ctx.fillText(i + 1, p.x - 4, p.y + 4);
                 });
             }
 
-            if (isAiming && calibPts.length === 4 && cvReady) {
+            if (isAiming && pockets.length === 6 && cvReady) {
                 processAI();
             }
         }
@@ -224,34 +210,56 @@
                         .concat(findBalls([160, 100, 100, 0], [180, 255, 255, 255], '#e74c3c'));
         let yellowBalls = findBalls([20, 100, 100, 0], [35, 255, 255, 255], '#f1c40f');
 
-        // Tính toán đường ngắm nếu có bóng trắng và đỏ
+        // Thuật toán: Tìm bóng đỏ gần bóng trắng nhất -> Tìm lỗ gần bóng đỏ nhất -> Vẽ
         if (cueBalls.length > 0 && redBalls.length > 0) {
             let cueBall = cueBalls[0];
             let targetBall = null;
-            let minDist = Infinity;
+            let minDistToCue = Infinity;
+            
+            // Bước 1: Tìm bóng mục tiêu (bóng đỏ gần bóng trắng nhất)
             for (let rb of redBalls) {
                 let d = Math.hypot(rb.x - cueBall.x, rb.y - cueBall.y);
-                if (d < minDist && d > 20) { minDist = d; targetBall = rb; }
+                if (d < minDistToCue && d > 20) { 
+                    minDistToCue = d; 
+                    targetBall = rb; 
+                }
             }
 
             if (targetBall) {
-                let dx = targetBall.x - cueBall.x;
-                let dy = targetBall.y - cueBall.y;
-                let dist = Math.hypot(dx, dy);
+                // Bước 2: Tìm lỗ gần bóng mục tiêu nhất
+                let bestPocket = null;
+                let minDistToPocket = Infinity;
+                for (let p of pockets) {
+                    let d = Math.hypot(p.x - targetBall.x, p.y - targetBall.y);
+                    if (d < minDistToPocket) {
+                        minDistToPocket = d;
+                        bestPocket = p;
+                    }
+                }
 
-                if (dist > 30) {
-                    // Đường nối Cue -> Target
+                if (bestPocket) {
+                    // Vẽ đường đi của bóng mục tiêu đến lỗ (Màu xanh dương)
                     ctx.beginPath();
-                    ctx.moveTo(cueBall.x, cueBall.y);
-                    ctx.lineTo(targetBall.x, targetBall.y);
-                    ctx.strokeStyle = '#f1c40f';
-                    ctx.lineWidth = 2;
-                    ctx.setLineDash([10, 5]);
+                    ctx.moveTo(targetBall.x, targetBall.y);
+                    ctx.lineTo(bestPocket.x, bestPocket.y);
+                    ctx.strokeStyle = '#3498db';
+                    ctx.lineWidth = 3;
+                    ctx.setLineDash([8, 6]);
                     ctx.stroke();
 
-                    // Ghost ball
-                    let ghostX = targetBall.x - (dx / dist) * 35;
-                    let ghostY = targetBall.y - (dy / dist) * 35;
+                    // Bước 3: Tính toán điểm Ghost Ball
+                    // Vector từ Target đến Pocket
+                    let dxTP = bestPocket.x - targetBall.x;
+                    let dyTP = bestPocket.y - targetBall.y;
+                    let distTP = Math.hypot(dxTP, dyTP);
+                    let unitX = dxTP / distTP;
+                    let unitY = dyTP / distTP;
+
+                    // Ghost ball nằm ngược hướng Pocket so với Target, cách 1 khoảng = 2 lần bán kính bóng (khoảng 35px)
+                    let ghostX = targetBall.x - unitX * 35;
+                    let ghostY = targetBall.y - unitY * 35;
+
+                    // Vẽ Ghost Ball (Vòng tròn trắng nét đứt)
                     ctx.beginPath();
                     ctx.arc(ghostX, ghostY, 15, 0, Math.PI * 2);
                     ctx.strokeStyle = '#ffffff';
@@ -259,16 +267,20 @@
                     ctx.setLineDash([5, 5]);
                     ctx.stroke();
 
-                    // Hướng bóng đi
-                    let extX = targetBall.x + (dx / dist) * 300;
-                    let extY = targetBall.y + (dy / dist) * 300;
+                    // Bước 4: Vẽ đường ngắm từ bóng trắng đến Ghost Ball (Màu vàng)
                     ctx.beginPath();
-                    ctx.moveTo(targetBall.x, targetBall.y);
-                    ctx.lineTo(extX, extY);
-                    ctx.strokeStyle = '#3498db';
+                    ctx.moveTo(cueBall.x, cueBall.y);
+                    ctx.lineTo(ghostX, ghostY);
+                    ctx.strokeStyle = '#f1c40f';
                     ctx.lineWidth = 2;
+                    ctx.setLineDash([10, 5]);
                     ctx.stroke();
+
+                    // Hiển thị Text thông số
                     ctx.setLineDash([]);
+                    ctx.fillStyle = '#fff';
+                    ctx.font = '14px Arial';
+                    ctx.fillText(`Lỗ gần nhất: ${minDistToPocket.toFixed(0)}px`, bestPocket.x + 15, bestPocket.y - 15);
                 }
             }
         }
