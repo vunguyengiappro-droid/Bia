@@ -1,411 +1,600 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gemini + Firebase Auth + Token + History</title>
-  <style>
-    body { font-family: Arial, sans-serif; max-width: 820px; margin: 24px auto; padding: 0 16px; line-height: 1.5; }
-    .box { border: 1px solid #ddd; border-radius: 8px; padding: 14px; margin-bottom: 16px; background: #fafafa; }
-    label { display: block; font-weight: 600; margin-top: 8px; }
-    input, textarea, select, button { width: 100%; margin: 6px 0; padding: 9px; box-sizing: border-box; border-radius: 6px; border: 1px solid #bbb; }
-    textarea { min-height: 90px; }
-    button { background: #1a73e8; color: #fff; border: none; font-weight: 600; cursor: pointer; }
-    button:hover { background: #1558b0; }
-    button.secondary { background: #5f6368; }
-    button.danger { background: #c5221f; }
-    .row { display: flex; gap: 10px; flex-wrap: wrap; }
-    .row > * { flex: 1; min-width: 180px; }
-    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 10px; }
-    .stat-card { background: #fff; border: 1px solid #e0e0e0; border-radius: 6px; padding: 10px; }
-    .stat-label { font-size: 12px; color: #555; }
-    .stat-val { font-size: 18px; font-weight: 700; margin-top: 4px; }
-    pre.reply { background: #fff; border: 1px solid #ddd; padding: 12px; white-space: pre-wrap; border-radius: 6px; min-height: 60px; }
-    .history-item { background: #fff; border: 1px solid #e0e0e0; border-radius: 6px; padding: 10px; margin-bottom: 10px; }
-    .history-meta { font-size: 12px; color: #666; margin-bottom: 6px; }
-    .status { font-size: 13px; color: #0b57d0; margin-top: 6px; }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>AI Cá Nhân — Claude</title>
+<style>
+  :root {
+    --bg: #faf9f5;
+    --sidebar: #f0eee6;
+    --surface: #ffffff;
+    --text: #1f1e1d;
+    --muted: #73726c;
+    --border: #e3e0d5;
+    --accent: #c96442;
+    --accent-hover: #b5573a;
+    --user-bubble: #f0eee6;
+    --danger: #b3261e;
+    --code-bg: #f3f1ea;
+    --shadow: 0 2px 16px rgba(31,30,29,.07);
+    --serif: "Tiempos Text", "Source Serif 4", Georgia, "Times New Roman", serif;
+    --sans: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #262624; --sidebar: #1f1e1d; --surface: #30302e; --text: #f0eee6; --muted: #a09f98;
+      --border: #3d3d3a; --user-bubble: #3a3936; --code-bg: #1f1e1d; --shadow: 0 2px 16px rgba(0,0,0,.35);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #262624; --sidebar: #1f1e1d; --surface: #30302e; --text: #f0eee6; --muted: #a09f98;
+    --border: #3d3d3a; --user-bubble: #3a3936; --code-bg: #1f1e1d; --shadow: 0 2px 16px rgba(0,0,0,.35);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font-family: var(--sans); background: var(--bg); color: var(--text); font-size: 15px; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .app { display: flex; height: 100%; }
+
+  /* Sidebar */
+  .sidebar { width: 272px; background: var(--sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; transition: transform .2s ease; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 18px 16px 8px; font-family: var(--serif); font-size: 20px; font-weight: 500; }
+  .brand .logo { width: 26px; height: 26px; color: var(--accent); }
+  .new-chat { margin: 10px 12px; padding: 10px 12px; border: 1px solid var(--border); background: var(--surface); border-radius: 10px; display: flex; align-items: center; gap: 8px; font-weight: 500; }
+  .new-chat:hover { border-color: var(--accent); }
+  .side-title { padding: 10px 18px 4px; font-size: 12.5px; color: var(--muted); }
+  .conv-list { flex: 1; overflow-y: auto; padding: 4px 8px; }
+  .conv { display: flex; align-items: center; gap: 4px; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+  .conv:hover, .conv.active { background: rgba(127,127,120,.14); }
+  .conv .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+  .conv .x { opacity: 0; border: none; background: none; color: var(--muted); padding: 2px 6px; border-radius: 6px; font-size: 15px; }
+  .conv:hover .x, .conv.active .x { opacity: 1; }
+  .conv .x:hover { color: var(--danger); }
+  .empty-note { padding: 12px; color: var(--muted); font-size: 13.5px; }
+  .side-foot { border-top: 1px solid var(--border); padding: 10px 12px; }
+  .meter { font-size: 12.5px; color: var(--muted); margin-bottom: 8px; }
+  .meter-bar { height: 5px; border-radius: 3px; background: var(--border); overflow: hidden; margin-top: 5px; }
+  .meter-bar > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+  .user-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border: none; background: none; border-radius: 10px; text-align: left; }
+  .user-row:hover { background: rgba(127,127,120,.14); }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 600; flex-shrink: 0; }
+  .user-meta { overflow: hidden; }
+  .user-meta b { display: block; font-size: 13.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .user-meta span { font-size: 12px; color: var(--muted); }
+
+  /* Main */
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; padding-top: env(safe-area-inset-top, 0px); }
+  .topbar { display: flex; align-items: center; gap: 10px; padding: 10px 16px; }
+  .menu-btn { display: none; border: none; background: none; font-size: 22px; padding: 4px 8px; }
+  .model-pick { margin-left: auto; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 10px; padding: 7px 10px; font: inherit; font-size: 13.5px; }
+  .chat { flex: 1; overflow-y: auto; padding: 8px 16px 24px; }
+  .thread { max-width: 760px; margin: 0 auto; }
+  .welcome { max-width: 760px; margin: 14vh auto 0; text-align: center; }
+  .welcome .logo { width: 44px; height: 44px; color: var(--accent); }
+  .welcome h1 { font-family: var(--serif); font-weight: 400; font-size: 34px; margin: 14px 0 6px; }
+  .welcome p { color: var(--muted); margin: 0; }
+  .msg { margin: 22px 0; }
+  .msg.user { display: flex; justify-content: flex-end; }
+  .msg.user .bubble { background: var(--user-bubble); padding: 10px 16px; border-radius: 18px; max-width: 85%; white-space: pre-wrap; word-wrap: break-word; line-height: 1.55; }
+  .msg.ai { display: flex; gap: 12px; }
+  .msg.ai .logo { width: 24px; height: 24px; color: var(--accent); flex-shrink: 0; margin-top: 3px; }
+  .msg.ai .body { flex: 1; min-width: 0; font-family: var(--serif); font-size: 16.5px; line-height: 1.7; word-wrap: break-word; }
+  .msg.ai .body > :first-child { margin-top: 0; }
+  .msg.ai .body p { margin: 0 0 12px; }
+  .msg.ai .body h1, .msg.ai .body h2, .msg.ai .body h3 { font-family: var(--serif); font-weight: 600; margin: 18px 0 8px; line-height: 1.3; }
+  .msg.ai .body h1 { font-size: 1.35em; } .msg.ai .body h2 { font-size: 1.2em; } .msg.ai .body h3 { font-size: 1.05em; }
+  .msg.ai .body ul, .msg.ai .body ol { margin: 0 0 12px; padding-left: 24px; }
+  .msg.ai .body code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85em; background: var(--code-bg); padding: 2px 6px; border-radius: 5px; }
+  .msg.ai .body pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; overflow-x: auto; margin: 0 0 12px; position: relative; }
+  .msg.ai .body pre code { background: none; padding: 0; font-size: .86em; }
+  .msg.ai .body blockquote { margin: 0 0 12px; padding-left: 14px; border-left: 3px solid var(--border); color: var(--muted); }
+  .msg-foot { display: flex; gap: 10px; align-items: center; margin-top: 4px; font-family: var(--sans); font-size: 12px; color: var(--muted); }
+  .msg-foot button { border: none; background: none; color: var(--muted); padding: 2px 4px; font-size: 12px; border-radius: 6px; }
+  .msg-foot button:hover { color: var(--text); }
+  .err { color: var(--danger); font-family: var(--sans); font-size: 14px; }
+  .typing::after { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-left: 4px; animation: pulse 1s infinite ease-in-out; }
+  @keyframes pulse { 0%,100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.1); } }
+  @media (prefers-reduced-motion: reduce) { .typing::after { animation: none; } }
+
+  /* Composer */
+  .composer-wrap { padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+  .composer { max-width: 760px; margin: 0 auto; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; box-shadow: var(--shadow); padding: 10px 10px 8px 16px; display: flex; align-items: flex-end; gap: 8px; }
+  .composer:focus-within { border-color: #b8b4a6; }
+  .composer textarea { flex: 1; border: none; outline: none; resize: none; background: transparent; color: var(--text); font: inherit; font-size: 15.5px; line-height: 1.5; max-height: 200px; padding: 6px 0; }
+  .send { width: 34px; height: 34px; border-radius: 9px; border: none; background: var(--accent); color: #fff; display: grid; place-items: center; flex-shrink: 0; }
+  .send:hover { background: var(--accent-hover); }
+  .send:disabled { opacity: .4; cursor: default; }
+  .send.stop { background: var(--text); color: var(--bg); }
+  .hint { max-width: 760px; margin: 6px auto 0; text-align: center; font-size: 12px; color: var(--muted); }
+
+  /* Modal */
+  .overlay { position: fixed; inset: 0; background: rgba(20,20,19,.45); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+  .overlay.open { display: flex; }
+  .modal { background: var(--bg); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; padding: 22px; box-shadow: var(--shadow); }
+  .modal h2 { font-family: var(--serif); font-weight: 500; font-size: 22px; margin: 0 0 14px; }
+  .modal h3 { font-size: 14px; margin: 18px 0 6px; font-weight: 600; }
+  .modal label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  .modal input, .modal select { width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--text); font: inherit; }
+  .modal .check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13.5px; color: var(--text); }
+  .modal .check input { width: auto; }
+  .btn-row { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .btn { padding: 9px 16px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); font-weight: 500; }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { background: var(--accent-hover); }
+  .btn.danger { color: var(--danger); }
+  .status { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+  .stat small { display: block; color: var(--muted); font-size: 11.5px; }
+  .stat b { font-size: 17px; font-weight: 600; }
+  .toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 9px 16px; border-radius: 10px; font-size: 13.5px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 60; }
+  .toast.show { opacity: 1; }
+
+  @media (max-width: 800px) {
+    .sidebar { position: fixed; z-index: 40; inset: 0 auto 0 0; transform: translateX(-100%); padding-top: env(safe-area-inset-top, 0px); }
+    .sidebar.open { transform: none; box-shadow: var(--shadow); }
+    .menu-btn { display: block; }
+    .welcome { margin-top: 8vh; }
+    .welcome h1 { font-size: 28px; }
+    .stats { grid-template-columns: 1fr; }
+  }
+</style>
 </head>
 <body>
-  <h2>AI Cá Nhân — Auth + Token Meter + Lịch Sử</h2>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 6.1L20 6l-3.2 5.4L22 14l-6.3.6L17 21l-5-3.8L7 21l1.3-6.4L2 14l5.2-2.6L4 6l6.1 2.1z"/></svg>
+      AI Cá Nhân
+    </div>
+    <button class="new-chat" onclick="newChat()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      Cuộc trò chuyện mới
+    </button>
+    <div class="side-title">Gần đây</div>
+    <div class="conv-list" id="convList"><div class="empty-note">Đăng nhập để xem lịch sử.</div></div>
+    <div class="side-foot">
+      <div class="meter">
+        <span id="meterText">Token còn lại: 100,000</span>
+        <div class="meter-bar"><i id="meterFill"></i></div>
+      </div>
+      <button class="user-row" onclick="openSettings()">
+        <div class="avatar" id="avatar">?</div>
+        <div class="user-meta"><b id="userName">Chưa đăng nhập</b><span>Cài đặt</span></div>
+      </button>
+    </div>
+  </aside>
 
-  <!-- 1. Đăng nhập & Lưu mật khẩu -->
-  <div class="box">
-    <h3>1. Đăng nhập Firebase Auth (UID: FIyMKJBqFXPG4A6kZ1y3y6KKot52)</h3>
-    <div class="row">
-      <div>
-        <label>Email đăng nhập:</label>
-        <input id="emailInput" type="email" placeholder="email@example.com" />
-      </div>
-      <div>
-        <label>Mật khẩu (lưu cục bộ trên máy cá nhân):</label>
-        <input id="passwordInput" type="password" placeholder="Nhập mật khẩu..." />
-      </div>
-    </div>
-    <label style="display:flex; align-items:center; gap:8px; font-weight:normal;">
-      <input id="rememberLoginCheckbox" type="checkbox" style="width:auto; margin:0;" checked />
-      Tự lưu email & mật khẩu trên trình duyệt này
-    </label>
-    <div class="row">
-      <button onclick="loginUser()">Đăng nhập & Lưu</button>
-      <button class="secondary" onclick="logoutUser()">Đăng xuất</button>
-      <button class="danger" onclick="clearSavedAuth()">Xóa mật khẩu đã lưu</button>
-    </div>
-    <div id="authStatus" class="status">Trạng thái: Chưa đăng nhập.</div>
-  </div>
-
-  <!-- 2. Lưu Gemini API Key & Cấu hình hạn mức token -->
-  <div class="box">
-    <h3>2. Gemini API Key & Hạn mức Token</h3>
-    <div class="row">
-      <div>
-        <label>Gemini API Key (tự lưu localStorage):</label>
-        <input id="apiKeyInput" type="password" placeholder="Dán Gemini API Key..." />
-      </div>
-      <div>
-        <label>Model Gemini:</label>
-        <select id="modelSelect">
-          <option value="gemini-2.5-flash" selected>gemini-2.5-flash</option>
-          <option value="gemini-2.5-pro">gemini-2.5-pro</option>
-        </select>
-      </div>
-    </div>
-    <div class="row">
-      <div>
-        <label>Ngân sách Token theo dõi (ước tính):</label>
-        <input id="tokenBudgetInput" type="number" value="100000" min="1000" step="1000" />
-      </div>
-      <div style="display:flex; align-items:flex-end;">
-        <button onclick="saveSettings()">Lưu API Key & Ngân sách</button>
-      </div>
+  <main class="main">
+    <div class="topbar">
+      <button class="menu-btn" onclick="toggleSidebar()" aria-label="Mở menu">☰</button>
+      <select class="model-pick" id="modelSelect" onchange="onModelChange()" aria-label="Model">
+        <option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
+        <option value="claude-opus-5-5">Claude Opus 5.5</option>
+        <option value="claude-haiku-5-5">Claude Haiku 5.5</option>
+      </select>
     </div>
 
+    <div class="chat" id="chat">
+      <div class="welcome" id="welcome">
+        <svg class="logo" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 6.1L20 6l-3.2 5.4L22 14l-6.3.6L17 21l-5-3.8L7 21l1.3-6.4L2 14l5.2-2.6L4 6l6.1 2.1z"/></svg>
+        <h1>Hôm nay bạn muốn hỏi gì?</h1>
+        <p>Hội thoại được lưu vào tài khoản Firebase của bạn.</p>
+      </div>
+      <div class="thread" id="thread"></div>
+    </div>
+
+    <div class="composer-wrap">
+      <div class="composer">
+        <textarea id="promptInput" rows="1" placeholder="Nhắn cho Claude..." oninput="autoGrow(this)" onkeydown="onKey(event)"></textarea>
+        <button class="send" id="sendBtn" onclick="onSendClick()" aria-label="Gửi">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </button>
+      </div>
+      <div class="hint">Enter để gửi · Shift+Enter xuống dòng</div>
+    </div>
+  </main>
+</div>
+
+<!-- Settings -->
+<div class="overlay" id="settingsOverlay" onclick="if(event.target===this)closeSettings()">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+    <h2 id="setTitle">Cài đặt</h2>
+
+    <h3>Tài khoản Firebase</h3>
+    <label for="emailInput">Email</label>
+    <input id="emailInput" type="email" autocomplete="username" placeholder="email@example.com" />
+    <label for="passwordInput">Mật khẩu</label>
+    <input id="passwordInput" type="password" autocomplete="current-password" placeholder="Mật khẩu" />
+    <label class="check"><input id="rememberEmail" type="checkbox" checked /> Nhớ email trên trình duyệt này</label>
+    <div class="btn-row">
+      <button class="btn primary" onclick="loginUser()">Đăng nhập</button>
+      <button class="btn" onclick="logoutUser()">Đăng xuất</button>
+    </div>
+    <div class="status" id="authStatus">Chưa đăng nhập.</div>
+
+    <h3>Claude API</h3>
+    <label for="apiKeyInput">API key (lưu trong localStorage của trình duyệt)</label>
+    <input id="apiKeyInput" type="password" placeholder="sk-ant-..." autocomplete="off" />
+    <label for="tokenBudgetInput">Ngân sách token theo dõi</label>
+    <input id="tokenBudgetInput" type="number" min="1000" step="1000" value="100000" />
+    <div class="btn-row"><button class="btn primary" onclick="saveSettings()">Lưu cài đặt</button></div>
+
+    <h3>Token</h3>
     <div class="stats">
-      <div class="stat-card">
-        <div class="stat-label">Token lần gọi gần nhất</div>
-        <div id="lastTokensVal" class="stat-val">0</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">Tổng Token đã dùng (theo dõi)</div>
-        <div id="usedTokensVal" class="stat-val">0</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">Token còn lại (ước tính)</div>
-        <div id="remTokensVal" class="stat-val">100,000</div>
-      </div>
+      <div class="stat"><small>Lần gần nhất</small><b id="lastTokensVal">0</b></div>
+      <div class="stat"><small>Đã dùng</small><b id="usedTokensVal">0</b></div>
+      <div class="stat"><small>Còn lại</small><b id="remTokensVal">0</b></div>
     </div>
-    <div class="row" style="margin-top:8px;">
-      <button class="secondary" onclick="resetTokenCounter()">Reset bộ đếm token đã dùng</button>
+    <div class="btn-row">
+      <button class="btn" onclick="resetTokenCounter()">Reset bộ đếm</button>
+      <button class="btn" onclick="toggleTheme()">Đổi sáng/tối</button>
+      <button class="btn danger" onclick="clearAllHistory()">Xóa toàn bộ lịch sử</button>
+      <button class="btn" style="margin-left:auto" onclick="closeSettings()">Đóng</button>
     </div>
   </div>
+</div>
+<div class="toast" id="toast"></div>
 
-  <!-- 3. Chat & Lưu lịch sử -->
-  <div class="box">
-    <h3>3. Gửi câu hỏi</h3>
-    <label>Prompt:</label>
-    <textarea id="promptInput" placeholder="Nhập câu hỏi cho AI..."></textarea>
-    <button onclick="sendPrompt()">Gửi AI & Lưu lịch sử</button>
-    <h4>Phản hồi hiện tại:</h4>
-    <pre id="replyBox" class="reply">Chưa có phản hồi.</pre>
-  </div>
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
-  <!-- 4. Lịch sử trò chuyện -->
-  <div class="box">
-    <div class="row" style="align-items:center;">
-      <h3 style="margin:0;">4. Lịch sử trò chuyện</h3>
-      <div style="text-align:right;">
-        <button class="secondary" style="width:auto;" onclick="loadHistory()">Tải lại lịch sử</button>
-        <button class="danger" style="width:auto;" onclick="clearHistory()">Xóa lịch sử</button>
-      </div>
-    </div>
-    <div id="historyList" style="margin-top:12px;">Chưa tải lịch sử.</div>
-  </div>
+  const firebaseConfig = {
+    apiKey: "AIzaSyDy1HmDb_X5UwwsIwS8HYPhiX31BZ3fnw8",
+    authDomain: "api36-ffdd3.firebaseapp.com",
+    databaseURL: "https://api36-ffdd3-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "api36-ffdd3",
+    storageBucket: "api36-ffdd3.firebasestorage.app",
+    messagingSenderId: "549594888546",
+    appId: "1:549594888546:web:5dd7aaa9b99256400f143b",
+    measurementId: "G-GW2VLCD4EB"
+  };
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
 
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import {
-      getAuth,
-      signInWithEmailAndPassword,
-      signOut,
-      onAuthStateChanged
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  const S = {
+    KEY: "claude_api_key_v1", MODEL: "claude_model_v1", EMAIL: "firebase_saved_email_v1",
+    BUDGET: "claude_token_budget_v1", USED: "claude_token_used_v1", LAST: "claude_token_last_v1", THEME: "ui_theme_v1"
+  };
+  const $ = id => document.getElementById(id);
+  const AI_LOGO = '<svg class="logo" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 6.1L20 6l-3.2 5.4L22 14l-6.3.6L17 21l-5-3.8L7 21l1.3-6.4L2 14l5.2-2.6L4 6l6.1 2.1z"/></svg>';
 
-    const firebaseConfig = {
-      apiKey: "AIzaSyDy1HmDb_X5UwwsIwS8HYPhiX31BZ3fnw8",
-      authDomain: "api36-ffdd3.firebaseapp.com",
-      databaseURL: "https://api36-ffdd3-default-rtdb.asia-southeast1.firebasedatabase.app",
-      projectId: "api36-ffdd3",
-      storageBucket: "api36-ffdd3.firebasestorage.app",
-      messagingSenderId: "549594888546",
-      appId: "1:549594888546:web:5dd7aaa9b99256400f143b",
-      measurementId: "G-GW2VLCD4EB"
-    };
+  let currentUser = null;
+  let records = [];          // all saved exchanges
+  let convId = newId();      // current conversation id
+  let messages = [];         // [{role, content}] of current conversation
+  let busy = false;
+  let abortCtl = null;
 
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
+  function newId() { return "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function esc(s) { return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+  function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove("show"), 2200); }
 
-    const STORAGE = {
-      API_KEY: "gemini_api_key_v1",
-      MODEL: "gemini_model_v1",
-      AUTH_CRED: "firebase_saved_cred_v1",
-      TOKEN_BUDGET: "gemini_token_budget_v1",
-      TOKEN_USED: "gemini_token_used_v1",
-      TOKEN_LAST: "gemini_token_last_v1"
-    };
-
-    let currentUser = null;
-
-    function updateTokenUI() {
-      const budget = Number(localStorage.getItem(STORAGE.TOKEN_BUDGET) || 100000);
-      const used = Number(localStorage.getItem(STORAGE.TOKEN_USED) || 0);
-      const last = Number(localStorage.getItem(STORAGE.TOKEN_LAST) || 0);
-      const remaining = Math.max(0, budget - used);
-
-      document.getElementById("tokenBudgetInput").value = budget;
-      document.getElementById("lastTokensVal").textContent = last.toLocaleString();
-      document.getElementById("usedTokensVal").textContent = used.toLocaleString();
-      document.getElementById("remTokensVal").textContent = remaining.toLocaleString();
-    }
-
-    function initFromStorage() {
-      const apiKey = localStorage.getItem(STORAGE.API_KEY) || "";
-      const model = localStorage.getItem(STORAGE.MODEL) || "gemini-2.5-flash";
-      document.getElementById("apiKeyInput").value = apiKey;
-      document.getElementById("modelSelect").value = model;
-
-      const savedCredRaw = localStorage.getItem(STORAGE.AUTH_CRED);
-      if (savedCredRaw) {
-        try {
-          const cred = JSON.parse(savedCredRaw);
-          document.getElementById("emailInput").value = cred.email || "";
-          document.getElementById("passwordInput").value = cred.password || "";
-          document.getElementById("rememberLoginCheckbox").checked = true;
-        } catch (_) {}
-      }
-      updateTokenUI();
-    }
-
-    window.saveSettings = function () {
-      const apiKey = document.getElementById("apiKeyInput").value.trim();
-      const model = document.getElementById("modelSelect").value;
-      const budget = Math.max(100, Number(document.getElementById("tokenBudgetInput").value || 100000));
-
-      localStorage.setItem(STORAGE.API_KEY, apiKey);
-      localStorage.setItem(STORAGE.MODEL, model);
-      localStorage.setItem(STORAGE.TOKEN_BUDGET, String(budget));
-      updateTokenUI();
-      alert("Đã lưu API Key, model và ngân sách token.");
-    };
-
-    window.resetTokenCounter = function () {
-      localStorage.setItem(STORAGE.TOKEN_USED, "0");
-      localStorage.setItem(STORAGE.TOKEN_LAST, "0");
-      updateTokenUI();
-    };
-
-    window.clearSavedAuth = function () {
-      localStorage.removeItem(STORAGE.AUTH_CRED);
-      document.getElementById("passwordInput").value = "";
-      alert("Đã xóa thông tin đăng nhập lưu trên trình duyệt.");
-    };
-
-    window.loginUser = async function () {
-      const email = document.getElementById("emailInput").value.trim();
-      const password = document.getElementById("passwordInput").value;
-      const remember = document.getElementById("rememberLoginCheckbox").checked;
-
-      if (!email || !password) {
-        alert("Vui lòng nhập đầy đủ email và mật khẩu.");
+  /* ---------- Markdown nhẹ ---------- */
+  function inline(s) {
+    return s.replace(/`([^`]+)`/g, "<code>$1</code>")
+            .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+            .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
+            .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  }
+  function md(src) {
+    const parts = String(src).split(/```/);
+    let out = "";
+    parts.forEach((part, i) => {
+      if (i % 2 === 1) {
+        const nl = part.indexOf("\n");
+        const code = nl >= 0 ? part.slice(nl + 1) : part;
+        out += "<pre><code>" + esc(code.replace(/\n$/, "")) + "</code></pre>";
         return;
       }
-
-      try {
-        await signInWithEmailAndPassword(auth, email, password);
-        if (remember) {
-          localStorage.setItem(STORAGE.AUTH_CRED, JSON.stringify({ email, password }));
-        } else {
-          localStorage.removeItem(STORAGE.AUTH_CRED);
-        }
-      } catch (err) {
-        document.getElementById("authStatus").textContent = "Lỗi đăng nhập: " + err.message;
+      const lines = esc(part).split("\n");
+      let html = "", list = null, para = [];
+      const flushP = () => { if (para.length) { html += "<p>" + inline(para.join("<br>")) + "</p>"; para = []; } };
+      const flushL = () => { if (list) { html += `</${list}>`; list = null; } };
+      for (const ln of lines) {
+        let m;
+        if ((m = ln.match(/^(#{1,3})\s+(.*)$/))) { flushP(); flushL(); const n = m[1].length; html += `<h${n}>${inline(m[2])}</h${n}>`; }
+        else if ((m = ln.match(/^\s*[-*]\s+(.*)$/))) { flushP(); if (list !== "ul") { flushL(); html += "<ul>"; list = "ul"; } html += "<li>" + inline(m[1]) + "</li>"; }
+        else if ((m = ln.match(/^\s*\d+[.)]\s+(.*)$/))) { flushP(); if (list !== "ol") { flushL(); html += "<ol>"; list = "ol"; } html += "<li>" + inline(m[1]) + "</li>"; }
+        else if ((m = ln.match(/^&gt;\s?(.*)$/))) { flushP(); flushL(); html += "<blockquote>" + inline(m[1]) + "</blockquote>"; }
+        else if (!ln.trim()) { flushP(); flushL(); }
+        else { flushL(); para.push(ln); }
       }
-    };
-
-    window.logoutUser = async function () {
-      await signOut(auth);
-    };
-
-    async function getAuthQueryParam() {
-      if (!currentUser) return "";
-      const idToken = await currentUser.getIdToken();
-      return `?auth=${encodeURIComponent(idToken)}`;
-    }
-
-    window.loadHistory = async function () {
-      const historyList = document.getElementById("historyList");
-      if (!currentUser) {
-        historyList.textContent = "Vui lòng đăng nhập để xem lịch sử trò chuyện.";
-        return;
-      }
-
-      historyList.textContent = "Đang tải lịch sử...";
-      try {
-        const authQuery = await getAuthQueryParam();
-        const url = `${firebaseConfig.databaseURL}/ai_logs/${currentUser.uid}.json${authQuery}`;
-        const res = await fetch(url);
-        const data = await res.json();
-
-        if (!res.ok) {
-          historyList.textContent = "Không tải được lịch sử: " + (data?.error || res.status);
-          return;
-        }
-        if (!data) {
-          historyList.textContent = "Chưa có tin nhắn nào trong lịch sử.";
-          return;
-        }
-
-        const items = Object.entries(data)
-          .map(([id, val]) => ({ id, ...val }))
-          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-
-        historyList.innerHTML = items.map(item => `
-          <div class="history-item">
-            <div class="history-meta">
-              ${new Date(item.createdAt || Date.now()).toLocaleString("vi-VN")} • Token: ${item.totalTokens ?? "?"}
-            </div>
-            <div><strong>Bạn:</strong> ${escapeHtml(item.prompt || "")}</div>
-            <div style="margin-top:6px;"><strong>AI:</strong> ${escapeHtml(item.reply || "")}</div>
-          </div>
-        `).join("");
-      } catch (err) {
-        historyList.textContent = "Lỗi tải lịch sử: " + err.message;
-      }
-    };
-
-    window.clearHistory = async function () {
-      if (!currentUser) {
-        alert("Bạn chưa đăng nhập.");
-        return;
-      }
-      if (!confirm("Xóa toàn bộ lịch sử trò chuyện trên Firebase?")) return;
-
-      try {
-        const authQuery = await getAuthQueryParam();
-        const url = `${firebaseConfig.databaseURL}/ai_logs/${currentUser.uid}.json${authQuery}`;
-        const res = await fetch(url, { method: "DELETE" });
-        if (!res.ok) {
-          alert("Không xóa được lịch sử (kiểm tra Rules).");
-          return;
-        }
-        loadHistory();
-      } catch (err) {
-        alert("Lỗi xóa lịch sử: " + err.message);
-      }
-    };
-
-    window.sendPrompt = async function () {
-      const apiKey = (localStorage.getItem(STORAGE.API_KEY) || document.getElementById("apiKeyInput").value).trim();
-      const model = document.getElementById("modelSelect").value || "gemini-2.5-flash";
-      const prompt = document.getElementById("promptInput").value.trim();
-      const replyBox = document.getElementById("replyBox");
-
-      if (!apiKey) {
-        alert("Vui lòng nhập và lưu Gemini API Key.");
-        return;
-      }
-      if (!prompt) {
-        alert("Vui lòng nhập câu hỏi.");
-        return;
-      }
-
-      replyBox.textContent = "Đang gọi Gemini API...";
-
-      try {
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-        const res = await fetch(endpoint, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": apiKey
-          },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }]
-          })
-        });
-
-        const data = await res.json();
-        if (!res.ok) {
-          replyBox.textContent = "Lỗi Gemini API: " + (data.error?.message || res.status);
-          return;
-        }
-
-        const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || "Không có nội dung trả về.";
-        replyBox.textContent = reply;
-
-        // Lấy token từ usageMetadata hoặc ước lượng dự phòng nếu thiếu
-        const usage = data.usageMetadata || {};
-        const promptTokens = usage.promptTokenCount ?? Math.ceil(prompt.length / 4);
-        const candTokens = usage.candidatesTokenCount ?? Math.ceil(reply.length / 4);
-        const totalTokens = usage.totalTokenCount ?? (promptTokens + candTokens);
-
-        const prevUsed = Number(localStorage.getItem(STORAGE.TOKEN_USED) || 0);
-        const newUsed = prevUsed + totalTokens;
-        localStorage.setItem(STORAGE.TOKEN_LAST, String(totalTokens));
-        localStorage.setItem(STORAGE.TOKEN_USED, String(newUsed));
-        updateTokenUI();
-
-        // Lưu lịch sử lên Firebase Realtime Database nếu đã đăng nhập
-        if (currentUser) {
-          const authQuery = await getAuthQueryParam();
-          const dbUrl = `${firebaseConfig.databaseURL}/ai_logs/${currentUser.uid}.json${authQuery}`;
-          const dbRes = await fetch(dbUrl, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              prompt,
-              reply,
-              model,
-              promptTokens,
-              candTokens,
-              totalTokens,
-              createdAt: Date.now()
-            })
-          });
-
-          if (dbRes.ok) {
-            loadHistory();
-          } else {
-            replyBox.textContent += "\n\n[Cảnh báo] Đã nhận phản hồi AI nhưng lưu Firebase thất bại (kiểm tra Rules & UID).";
-          }
-        } else {
-          replyBox.textContent += "\n\n[Lưu ý] Bạn chưa đăng nhập Firebase Auth nên tin nhắn chưa lưu vào lịch sử đám mây.";
-        }
-      } catch (err) {
-        replyBox.textContent = "Lỗi kết nối: " + err.message;
-      }
-    };
-
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    onAuthStateChanged(auth, async (user) => {
-      currentUser = user;
-      const statusEl = document.getElementById("authStatus");
-      if (user) {
-        statusEl.textContent = `Đã đăng nhập: ${user.email} | UID: ${user.uid}`;
-        loadHistory();
-      } else {
-        statusEl.textContent = "Trạng thái: Chưa đăng nhập.";
-        document.getElementById("historyList").textContent = "Vui lòng đăng nhập để xem lịch sử trò chuyện.";
-      }
+      flushP(); flushL();
+      out += html;
     });
+    return out;
+  }
 
-    initFromStorage();
-  </script>
+  /* ---------- Token UI ---------- */
+  function updateTokenUI() {
+    const budget = Number(localStorage.getItem(S.BUDGET) || 100000);
+    const used = Number(localStorage.getItem(S.USED) || 0);
+    const last = Number(localStorage.getItem(S.LAST) || 0);
+    const rem = Math.max(0, budget - used);
+    $("tokenBudgetInput").value = budget;
+    $("lastTokensVal").textContent = last.toLocaleString();
+    $("usedTokensVal").textContent = used.toLocaleString();
+    $("remTokensVal").textContent = rem.toLocaleString();
+    $("meterText").textContent = "Token còn lại: " + rem.toLocaleString();
+    $("meterFill").style.width = Math.min(100, (used / budget) * 100) + "%";
+  }
+
+  /* ---------- Cài đặt ---------- */
+  function initFromStorage() {
+    $("apiKeyInput").value = localStorage.getItem(S.KEY) || "";
+    $("modelSelect").value = localStorage.getItem(S.MODEL) || "claude-sonnet-5-5";
+    $("emailInput").value = localStorage.getItem(S.EMAIL) || "";
+    const th = localStorage.getItem(S.THEME);
+    if (th) document.documentElement.dataset.theme = th;
+    updateTokenUI();
+  }
+  window.openSettings = () => $("settingsOverlay").classList.add("open");
+  window.closeSettings = () => $("settingsOverlay").classList.remove("open");
+  window.toggleSidebar = () => $("sidebar").classList.toggle("open");
+  window.onModelChange = () => localStorage.setItem(S.MODEL, $("modelSelect").value);
+  window.saveSettings = () => {
+    const budget = Math.max(1000, Number($("tokenBudgetInput").value || 100000));
+    localStorage.setItem(S.KEY, $("apiKeyInput").value.trim());
+    localStorage.setItem(S.BUDGET, String(budget));
+    updateTokenUI();
+    toast("Đã lưu cài đặt");
+  };
+  window.resetTokenCounter = () => { localStorage.setItem(S.USED, "0"); localStorage.setItem(S.LAST, "0"); updateTokenUI(); };
+  window.toggleTheme = () => {
+    const root = document.documentElement;
+    const dark = root.dataset.theme === "dark" || (!root.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
+    root.dataset.theme = dark ? "light" : "dark";
+    localStorage.setItem(S.THEME, root.dataset.theme);
+  };
+
+  /* ---------- Auth ---------- */
+  window.loginUser = async () => {
+    const email = $("emailInput").value.trim();
+    const password = $("passwordInput").value;
+    if (!email || !password) { $("authStatus").textContent = "Nhập đủ email và mật khẩu."; return; }
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+      if ($("rememberEmail").checked) localStorage.setItem(S.EMAIL, email); else localStorage.removeItem(S.EMAIL);
+      $("passwordInput").value = "";
+    } catch (err) {
+      $("authStatus").textContent = "Lỗi đăng nhập: " + err.message;
+    }
+  };
+  window.logoutUser = async () => { await signOut(auth); };
+
+  async function dbUrl(path) {
+    const token = await currentUser.getIdToken();
+    return `${firebaseConfig.databaseURL}/ai_logs/${currentUser.uid}${path}.json?auth=${encodeURIComponent(token)}`;
+  }
+
+  /* ---------- Lịch sử ---------- */
+  async function loadHistory() {
+    if (!currentUser) { records = []; renderConvList(); return; }
+    try {
+      const res = await fetch(await dbUrl(""));
+      const data = await res.json();
+      if (!res.ok) { $("convList").innerHTML = `<div class="empty-note">Không tải được lịch sử: ${esc(data?.error || res.status)}</div>`; return; }
+      records = data ? Object.entries(data).map(([id, v]) => ({ id, ...v })).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)) : [];
+      renderConvList();
+    } catch (err) {
+      $("convList").innerHTML = `<div class="empty-note">Lỗi tải lịch sử: ${esc(err.message)}</div>`;
+    }
+  }
+  function groups() {
+    const map = new Map();
+    for (const r of records) {
+      const key = r.convId || r.id;
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(r);
+    }
+    return [...map.entries()].map(([key, items]) => ({ key, items, last: items[items.length - 1].createdAt || 0 }))
+      .sort((a, b) => b.last - a.last);
+  }
+  function renderConvList() {
+    const list = $("convList");
+    if (!currentUser) { list.innerHTML = '<div class="empty-note">Đăng nhập để xem lịch sử.</div>'; return; }
+    const gs = groups();
+    if (!gs.length) { list.innerHTML = '<div class="empty-note">Chưa có cuộc trò chuyện nào.</div>'; return; }
+    list.innerHTML = gs.map(g => `
+      <div class="conv ${g.key === convId ? "active" : ""}" data-k="${esc(g.key)}">
+        <span class="t">${esc((g.items[0].prompt || "Không tiêu đề").slice(0, 60))}</span>
+        <button class="x" data-del="${esc(g.key)}" aria-label="Xóa" title="Xóa">✕</button>
+      </div>`).join("");
+    list.querySelectorAll(".conv").forEach(el => el.addEventListener("click", e => {
+      if (e.target.dataset.del) return;
+      openConv(el.dataset.k);
+    }));
+    list.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => deleteConv(b.dataset.del)));
+  }
+  function openConv(key) {
+    if (busy) return;
+    const g = groups().find(x => x.key === key);
+    if (!g) return;
+    convId = key;
+    messages = [];
+    $("thread").innerHTML = "";
+    for (const r of g.items) {
+      messages.push({ role: "user", content: r.prompt }, { role: "assistant", content: r.reply });
+      addUser(r.prompt);
+      const b = addAI(); b.innerHTML = md(r.reply); addFoot(b, r.totalTokens);
+    }
+    $("welcome").style.display = "none";
+    renderConvList();
+    $("sidebar").classList.remove("open");
+    scrollDown();
+  }
+  async function deleteConv(key) {
+    if (!currentUser) return;
+    const g = groups().find(x => x.key === key);
+    if (!g || !confirm("Xóa cuộc trò chuyện này?")) return;
+    const patch = {}; g.items.forEach(r => patch[r.id] = null);
+    const res = await fetch(await dbUrl(""), { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
+    if (!res.ok) { toast("Không xóa được (kiểm tra Rules)"); return; }
+    records = records.filter(r => (r.convId || r.id) !== key);
+    if (key === convId) newChat();
+    renderConvList();
+  }
+  window.clearAllHistory = async () => {
+    if (!currentUser) { toast("Bạn chưa đăng nhập"); return; }
+    if (!confirm("Xóa toàn bộ lịch sử trên Firebase?")) return;
+    const res = await fetch(await dbUrl(""), { method: "DELETE" });
+    if (!res.ok) { toast("Không xóa được (kiểm tra Rules)"); return; }
+    records = []; newChat(); renderConvList(); toast("Đã xóa lịch sử");
+  };
+
+  /* ---------- Giao diện chat ---------- */
+  function scrollDown() { const c = $("chat"); c.scrollTop = c.scrollHeight; }
+  function addUser(text) {
+    const d = document.createElement("div"); d.className = "msg user";
+    d.innerHTML = `<div class="bubble">${esc(text)}</div>`;
+    $("thread").appendChild(d);
+  }
+  function addAI() {
+    const d = document.createElement("div"); d.className = "msg ai";
+    d.innerHTML = AI_LOGO + '<div class="col" style="flex:1;min-width:0"><div class="body"></div></div>';
+    $("thread").appendChild(d);
+    return d.querySelector(".body");
+  }
+  function addFoot(bodyEl, tokens) {
+    const foot = document.createElement("div"); foot.className = "msg-foot";
+    foot.innerHTML = `<button type="button">Sao chép</button>` + (tokens ? `<span>${Number(tokens).toLocaleString()} token</span>` : "");
+    foot.querySelector("button").onclick = () => {
+      navigator.clipboard.writeText(bodyEl.innerText).then(() => toast("Đã sao chép"));
+    };
+    bodyEl.parentElement.appendChild(foot);
+  }
+  window.newChat = () => {
+    if (busy) return;
+    convId = newId(); messages = [];
+    $("thread").innerHTML = ""; $("welcome").style.display = "";
+    renderConvList(); $("sidebar").classList.remove("open");
+    $("promptInput").focus();
+  };
+  window.autoGrow = el => { el.style.height = "auto"; el.style.height = Math.min(el.scrollHeight, 200) + "px"; };
+  window.onKey = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); onSendClick(); } };
+  window.onSendClick = () => { if (busy) { abortCtl?.abort(); } else { sendPrompt(); } };
+
+  function setBusy(v) {
+    busy = v;
+    const b = $("sendBtn");
+    b.classList.toggle("stop", v);
+    b.setAttribute("aria-label", v ? "Dừng" : "Gửi");
+    b.innerHTML = v
+      ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>'
+      : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+  }
+
+  /* ---------- Gọi Claude (streaming) ---------- */
+  async function sendPrompt() {
+    const apiKey = (localStorage.getItem(S.KEY) || $("apiKeyInput").value).trim();
+    const model = $("modelSelect").value;
+    const input = $("promptInput");
+    const prompt = input.value.trim();
+    if (!apiKey) { openSettings(); toast("Nhập Claude API key trước"); return; }
+    if (!prompt) return;
+
+    input.value = ""; autoGrow(input);
+    $("welcome").style.display = "none";
+    addUser(prompt);
+    const body = addAI(); body.classList.add("typing");
+    scrollDown();
+    messages.push({ role: "user", content: prompt });
+    setBusy(true);
+    abortCtl = new AbortController();
+
+    let text = "", inTok = 0, outTok = 0, failed = false;
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        signal: abortCtl.signal,
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": apiKey,
+          "anthropic-version": "2023-06-01",
+          "anthropic-dangerous-direct-browser-access": "true"
+        },
+        body: JSON.stringify({ model, max_tokens: 4096, stream: true, messages })
+      });
+      if (!res.ok) {
+        let msg = res.status;
+        try { const j = await res.json(); msg = j.error?.message || msg; } catch (_) {}
+        throw new Error(msg);
+      }
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split("\n"); buf = lines.pop();
+        for (const line of lines) {
+          if (!line.startsWith("data:")) continue;
+          const raw = line.slice(5).trim();
+          if (!raw) continue;
+          let ev; try { ev = JSON.parse(raw); } catch (_) { continue; }
+          if (ev.type === "message_start") inTok = ev.message?.usage?.input_tokens || 0;
+          else if (ev.type === "content_block_delta" && ev.delta?.text) { text += ev.delta.text; body.innerHTML = md(text); scrollDown(); }
+          else if (ev.type === "message_delta") outTok = ev.usage?.output_tokens ?? outTok;
+          else if (ev.type === "error") throw new Error(ev.error?.message || "Lỗi stream");
+        }
+      }
+    } catch (err) {
+      if (err.name === "AbortError") {
+        if (!text) text = "(Đã dừng)";
+      } else {
+        failed = true;
+        body.innerHTML = (text ? md(text) : "") + `<div class="err">Lỗi Claude API: ${esc(err.message)}</div>`;
+      }
+    }
+    body.classList.remove("typing");
+    setBusy(false); abortCtl = null;
+
+    if (failed) { messages.pop(); return; }
+    if (!text) text = "Không có nội dung trả về.";
+    body.innerHTML = md(text);
+    messages.push({ role: "assistant", content: text });
+
+    const total = (inTok || Math.ceil(prompt.length / 4)) + (outTok || Math.ceil(text.length / 4));
+    localStorage.setItem(S.LAST, String(total));
+    localStorage.setItem(S.USED, String(Number(localStorage.getItem(S.USED) || 0) + total));
+    updateTokenUI();
+    addFoot(body, total);
+
+    if (currentUser) {
+      try {
+        const rec = { convId, prompt, reply: text, model, promptTokens: inTok, candTokens: outTok, totalTokens: total, createdAt: Date.now() };
+        const r = await fetch(await dbUrl(""), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rec) });
+        if (r.ok) { const j = await r.json(); records.push({ id: j.name, ...rec }); renderConvList(); }
+        else toast("Lưu Firebase thất bại (kiểm tra Rules)");
+      } catch (err) { toast("Lưu Firebase thất bại"); }
+    } else {
+      toast("Chưa đăng nhập — tin nhắn chưa được lưu");
+    }
+  }
+
+  onAuthStateChanged(auth, user => {
+    currentUser = user;
+    if (user) {
+      $("authStatus").textContent = `Đã đăng nhập: ${user.email}`;
+      $("userName").textContent = user.email;
+      $("avatar").textContent = (user.email || "?")[0].toUpperCase();
+      loadHistory();
+    } else {
+      $("authStatus").textContent = "Chưa đăng nhập.";
+      $("userName").textContent = "Chưa đăng nhập";
+      $("avatar").textContent = "?";
+      records = []; renderConvList();
+    }
+  });
+
+  initFromStorage();
+</script>
 </body>
 </html>
