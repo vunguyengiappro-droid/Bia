@@ -265,8 +265,25 @@
     <div class="status" id="authStatus">Chưa đăng nhập.</div>
 
     <h3>Claude API</h3>
+    <label for="baseUrlInput">Base URL (để trống = api.anthropic.com)</label>
+    <input id="baseUrlInput" type="url" placeholder="https://api.nhubcode.io.vn/v1" autocomplete="off" />
+    <label for="customModelInput">Tên model tùy chỉnh (để trống = dùng ô chọn model)</label>
+    <input id="customModelInput" type="text" placeholder="claude-sonnet-5.5-high" autocomplete="off" />
+    <label for="protoSelect">Giao thức</label>
+    <select id="protoSelect">
+      <option value="auto">Tự nhận diện</option>
+      <option value="anthropic">Kiểu Anthropic (/messages)</option>
+      <option value="openai">Kiểu OpenAI (/chat/completions)</option>
+    </select>
+    <div class="btn-row">
+      <button class="btn" type="button" onclick="usePreset()">Điền sẵn nhubcode</button>
+      <button class="btn" type="button" onclick="openQuota()">Kiểm tra quota</button>
+      <button class="btn" type="button" onclick="testApi()">Kiểm tra kết nối</button>
+    </div>
+    <div class="status" id="apiTest" style="white-space:pre-wrap;word-break:break-word"></div>
     <label for="apiKeyInput">API key (lưu trên tài khoản của bạn, tự điền khi đăng nhập)</label>
     <input id="apiKeyInput" type="password" placeholder="sk-ant-..." autocomplete="off" />
+    <div class="status" id="keyStatus" style="margin-top:6px"></div>
     <label for="tokenBudgetInput">Ngân sách token theo dõi</label>
     <input id="tokenBudgetInput" type="number" min="1000" step="1000" value="100000" />
     <div class="btn-row"><button class="btn primary" onclick="saveSettings()">Lưu cài đặt</button></div>
@@ -307,7 +324,7 @@
   const persistReady = setPersistence(auth, browserLocalPersistence).catch(() => {});
 
   const S = {
-    KEY: "claude_api_key_v1", MODEL: "claude_model_v1", EMAIL: "firebase_saved_email_v1", STYLE: "bacgiap_style_v1",
+    KEY: "claude_api_key_v1", BASE: "api_base_url_v1", PROTO: "api_proto_v1", CMODEL: "api_custom_model_v1", MODEL: "claude_model_v1", EMAIL: "firebase_saved_email_v1", STYLE: "bacgiap_style_v1",
     BUDGET: "claude_token_budget_v1", USED: "claude_token_used_v1", LAST: "claude_token_last_v1", THEME: "ui_theme_v1"
   };
   const $ = id => document.getElementById(id);
@@ -379,6 +396,10 @@
   function initFromStorage() {
     $("apiKeyInput").value = localStorage.getItem(S.KEY) || "";
     $("modelSelect").value = localStorage.getItem(S.MODEL) || "claude-sonnet-5-5";
+    $("baseUrlInput").value = localStorage.getItem(S.BASE) || "";
+    $("protoSelect").value = localStorage.getItem(S.PROTO) || "auto";
+    $("customModelInput").value = localStorage.getItem(S.CMODEL) || "";
+    if ($("customModelInput").value) setCustomModel($("customModelInput").value);
     $("emailInput").value = localStorage.getItem(S.EMAIL) || "";
     const th = localStorage.getItem(S.THEME);
     if (th) document.documentElement.dataset.theme = th;
@@ -403,7 +424,64 @@
     nghiem: " Phong cách: nghiêm túc, ngắn gọn, đi thẳng vào vấn đề, vẫn xưng bác gọi cháu."
   };
   const systemPrompt = () => BASE + STYLES.bua;
-  window.onModelChange = () => localStorage.setItem(S.MODEL, $("modelSelect").value);
+  function setCustomModel(m) {
+    const sel = $("modelSelect");
+    localStorage.setItem(S.CMODEL, m);
+    if (!m) return;
+    let o = [...sel.options].find(x => x.value === m);
+    if (!o) { o = new Option(m, m); o.dataset.custom = "1"; sel.add(o, 0); }
+    sel.value = m;
+  }
+  window.onModelChange = () => {
+    const sel = $("modelSelect"), custom = sel.selectedOptions[0]?.dataset.custom;
+    if (!custom) localStorage.setItem(S.MODEL, sel.value);
+    localStorage.setItem(S.CMODEL, custom ? sel.value : "");
+    $("customModelInput").value = custom ? sel.value : "";
+    saveCloudConfigLater();
+  };
+  const readCfg = () => ({ base: ($("baseUrlInput").value || "").trim(), model: ($("customModelInput").value || "").trim(), proto: $("protoSelect").value });
+  function onCfgInput() {
+    const c = readCfg();
+    localStorage.setItem(S.BASE, c.base); localStorage.setItem(S.PROTO, c.proto);
+    setCustomModel(c.model);
+    saveCloudConfigLater();
+  }
+  window.usePreset = () => {
+    $("baseUrlInput").value = "https://api.nhubcode.io.vn/v1";
+    $("customModelInput").value = "claude-sonnet-5.5-high";
+    $("protoSelect").value = "auto";
+    onCfgInput(); toast("Đã điền sẵn, giờ dán API key");
+  };
+  window.testApi = async () => {
+    const out = $("apiTest");
+    const apiKey = $("apiKeyInput").value.trim();
+    if (!apiKey) { out.textContent = "Chưa có API key."; return; }
+    const base = (($("baseUrlInput").value || "").trim() || "https://api.anthropic.com/v1").replace(/\/+$/, "");
+    const official = base.includes("api.anthropic.com");
+    const model = $("modelSelect").value;
+    const forced = $("protoSelect").value;
+    const list = official ? ["anthropic"] : forced === "auto" ? ["anthropic", "openai"] : [forced];
+    out.textContent = "Đang thử...";
+    const lines = [];
+    for (const pr of list) {
+      try {
+        const msgs = [{ role: "user", content: "hi" }];
+        const r = pr === "anthropic"
+          ? await fetch(base + "/messages", { method: "POST", headers: Object.assign({ "Content-Type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" }, official ? { "anthropic-dangerous-direct-browser-access": "true" } : { "Authorization": "Bearer " + apiKey }), body: JSON.stringify({ model, max_tokens: 16, messages: msgs }) })
+          : await fetch(base + "/chat/completions", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + apiKey }, body: JSON.stringify({ model, max_tokens: 16, messages: msgs }) });
+        const t = await r.text();
+        lines.push(`${pr}: HTTP ${r.status} ${t.slice(0, 200)}`);
+        if (r.ok) { lines.push("Kết nối OK."); if (forced === "auto" && !official) { localStorage.setItem(S.PROTO, pr); $("protoSelect").value = pr; } break; }
+      } catch (e) {
+        lines.push(`${pr}: không kết nối được (${e.message}). Thường do sai Base URL hoặc máy chủ chưa bật CORS cho trình duyệt.`);
+      }
+    }
+    out.textContent = lines.join("\n");
+  };
+  window.openQuota = () => {
+    const b = ($("baseUrlInput").value || "").trim();
+    try { window.open(new URL(b).origin + "/check", "_blank", "noopener"); } catch (_) { toast("Nhập Base URL trước"); }
+  };
   window.saveSettings = () => {
     const budget = Math.max(1000, Number($("tokenBudgetInput").value || 100000));
     localStorage.setItem(S.KEY, $("apiKeyInput").value.trim());
@@ -468,25 +546,48 @@
     const token = await currentUser.getIdToken();
     return `${firebaseConfig.databaseURL}/ai_secrets/${currentUser.uid}/claude_key.json?auth=${encodeURIComponent(token)}`;
   }
+  function keyStatus(m) { const e = $("keyStatus"); if (e) e.textContent = m; }
   async function saveCloudKey(key) {
-    if (!currentUser) return;
+    if (!currentUser) { keyStatus("Chưa đăng nhập nên API key chỉ lưu trên máy này."); return; }
     try {
       const res = await fetch(await secretUrl(), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(key || null) });
-      if (!res.ok) toast("Chưa lưu được API key lên tài khoản (cập nhật Rules ai_secrets)");
-    } catch (_) { toast("Lỗi mạng khi lưu API key"); }
+      if (res.ok) keyStatus("Đã lưu API key lên tài khoản.");
+      else { keyStatus(`Chưa lưu được API key lên tài khoản (HTTP ${res.status}). Hãy thêm khối ai_secrets vào Rules.`); toast("Chưa lưu được API key"); }
+    } catch (_) { keyStatus("Lỗi mạng khi lưu API key."); }
+  }
+  async function cfgUrl() {
+    const token = await currentUser.getIdToken();
+    return `${firebaseConfig.databaseURL}/ai_secrets/${currentUser.uid}/config.json?auth=${encodeURIComponent(token)}`;
+  }
+  let cfgTimer;
+  function saveCloudConfigLater() {
+    if (!currentUser) return;
+    clearTimeout(cfgTimer);
+    cfgTimer = setTimeout(async () => {
+      try { await fetch(await cfgUrl(), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(readCfg()) }); } catch (_) {}
+    }, 800);
   }
   let keyTimer;
   const saveCloudKeyLater = key => { clearTimeout(keyTimer); keyTimer = setTimeout(() => saveCloudKey(key), 800); };
   async function loadCloudKey() {
     try {
       const res = await fetch(await secretUrl());
-      if (!res.ok) { toast("Không đọc được API key từ tài khoản (cập nhật Rules ai_secrets)"); return; }
+      if (!res.ok) { keyStatus(`Không đọc được API key từ tài khoản (HTTP ${res.status}). Hãy thêm khối ai_secrets vào Rules.`); return; }
       const cloud = await res.json();
       const local = (localStorage.getItem(S.KEY) || "").trim();
       if (cloud && typeof cloud === "string") {
-        if (cloud !== local) { localStorage.setItem(S.KEY, cloud); $("apiKeyInput").value = cloud; toast("Đã lấy API key từ tài khoản"); }
+        if (cloud !== local) { localStorage.setItem(S.KEY, cloud); $("apiKeyInput").value = cloud; }
+        keyStatus("Đã tải API key từ tài khoản.");
       } else if (local) {
         saveCloudKey(local);
+      } else keyStatus("Tài khoản chưa có API key, hãy dán key vào ô bên trên.");
+      const rc = await fetch(await cfgUrl());
+      if (rc.ok) {
+        const c = await rc.json();
+        if (c && typeof c === "object") {
+          $("baseUrlInput").value = c.base || ""; $("customModelInput").value = c.model || ""; $("protoSelect").value = c.proto || "auto";
+          localStorage.setItem(S.BASE, c.base || ""); localStorage.setItem(S.PROTO, c.proto || "auto"); setCustomModel(c.model || "");
+        }
       }
     } catch (_) {}
   }
@@ -712,6 +813,25 @@
   addEventListener("drop", e => { e.preventDefault(); dragDepth = 0; $("dropzone").classList.remove("show"); if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files); });
 
   /* ---------- Gọi Claude (streaming) ---------- */
+  function toOpenAI() {
+    return [{ role: "system", content: systemPrompt() }, ...messages.map(m => ({
+      role: m.role,
+      content: typeof m.content === "string" ? m.content : m.content.map(b =>
+        b.type === "image" ? { type: "image_url", image_url: { url: `data:${b.source.media_type};base64,${b.source.data}` } }
+        : b.type === "document" ? { type: "text", text: "[PDF đính kèm: chế độ OpenAI không đọc được PDF, hãy gửi ảnh hoặc văn bản]" }
+        : b)
+    }))];
+  }
+  function callApi(proto, base, apiKey, model, official, signal) {
+    if (proto === "anthropic") {
+      const headers = { "Content-Type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" };
+      if (official) headers["anthropic-dangerous-direct-browser-access"] = "true"; else headers["Authorization"] = "Bearer " + apiKey;
+      return fetch(base + "/messages", { method: "POST", signal, headers, body: JSON.stringify({ model, max_tokens: 4096, stream: true, system: systemPrompt(), messages }) });
+    }
+    return fetch(base + "/chat/completions", { method: "POST", signal, headers: { "Content-Type": "application/json", "Authorization": "Bearer " + apiKey },
+      body: JSON.stringify({ model, max_tokens: 4096, stream: true, stream_options: { include_usage: true }, messages: toOpenAI() }) });
+  }
+
   async function sendPrompt() {
     const apiKey = (localStorage.getItem(S.KEY) || $("apiKeyInput").value).trim();
     const model = $("modelSelect").value;
@@ -740,39 +860,61 @@
 
     let text = "", inTok = 0, outTok = 0, failed = false;
     try {
-      const res = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        signal: abortCtl.signal,
-        headers: {
-          "Content-Type": "application/json",
-          "x-api-key": apiKey,
-          "anthropic-version": "2023-06-01",
-          "anthropic-dangerous-direct-browser-access": "true"
-        },
-        body: JSON.stringify({ model, max_tokens: 4096, stream: true, system: systemPrompt(), messages })
-      });
+      const base = (localStorage.getItem(S.BASE) || "https://api.anthropic.com/v1").trim().replace(/\/+$/, "");
+      const official = base.includes("api.anthropic.com");
+      let proto = official ? "anthropic" : (localStorage.getItem(S.PROTO) || "auto");
+      const tryOrder = proto === "auto" ? ["anthropic", "openai"] : [proto];
+      let res = null, lastErr = null;
+      for (const pr of tryOrder) {
+        try {
+          res = await callApi(pr, base, apiKey, model, official, abortCtl.signal);
+          if (res.ok || !(tryOrder.length > 1 && pr === "anthropic" && [404, 405].includes(res.status))) {
+            if (res.ok && proto === "auto") localStorage.setItem(S.PROTO, pr);
+            if (res.ok && proto === "auto") { $("protoSelect").value = pr; }
+            break;
+          }
+        } catch (e) {
+          if (e.name === "AbortError") throw e;
+          lastErr = e; res = null;
+          if (!(tryOrder.length > 1 && pr === "anthropic")) break;
+        }
+      }
+      if (!res) throw new Error("Không kết nối được tới máy chủ. Kiểm tra Base URL, hoặc máy chủ chưa cho phép gọi từ trình duyệt (CORS)." + (lastErr ? " [" + lastErr.message + "]" : ""));
       if (!res.ok) {
         let msg = res.status;
-        try { const j = await res.json(); msg = j.error?.message || msg; } catch (_) {}
+        try { const j = await res.json(); msg = j.error?.message || j.message || (typeof j.error === "string" ? j.error : "") || msg; } catch (_) {}
         throw new Error(msg);
       }
-      const reader = res.body.getReader();
-      const dec = new TextDecoder();
-      let buf = "";
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf += dec.decode(value, { stream: true });
-        const lines = buf.split("\n"); buf = lines.pop();
-        for (const line of lines) {
-          if (!line.startsWith("data:")) continue;
-          const raw = line.slice(5).trim();
-          if (!raw) continue;
-          let ev; try { ev = JSON.parse(raw); } catch (_) { continue; }
-          if (ev.type === "message_start") inTok = ev.message?.usage?.input_tokens || 0;
-          else if (ev.type === "content_block_delta" && ev.delta?.text) { text += ev.delta.text; body.innerHTML = md(text); scrollDown(); }
-          else if (ev.type === "message_delta") outTok = ev.usage?.output_tokens ?? outTok;
-          else if (ev.type === "error") throw new Error(ev.error?.message || "Lỗi stream");
+      if ((res.headers.get("content-type") || "").includes("application/json")) {
+        const j = await res.json();
+        text = j.content?.map(c => c.text || "").join("") || j.choices?.[0]?.message?.content || "";
+        inTok = j.usage?.input_tokens ?? j.usage?.prompt_tokens ?? 0;
+        outTok = j.usage?.output_tokens ?? j.usage?.completion_tokens ?? 0;
+        body.innerHTML = md(text);
+      } else {
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const lines = buf.split("\n"); buf = lines.pop();
+          for (const line of lines) {
+            if (!line.startsWith("data:")) continue;
+            const raw = line.slice(5).trim();
+            if (!raw || raw === "[DONE]") continue;
+            let ev; try { ev = JSON.parse(raw); } catch (_) { continue; }
+            if (ev.type === "message_start") inTok = ev.message?.usage?.input_tokens || 0;
+            else if (ev.type === "content_block_delta" && ev.delta?.text) { text += ev.delta.text; body.innerHTML = md(text); scrollDown(); }
+            else if (ev.type === "message_delta") outTok = ev.usage?.output_tokens ?? outTok;
+            else if (ev.type === "error") throw new Error(ev.error?.message || "Lỗi stream");
+            else if (ev.choices) {
+              const d = ev.choices[0]?.delta?.content;
+              if (d) { text += d; body.innerHTML = md(text); scrollDown(); }
+            }
+            if (ev.usage && ev.choices !== undefined) { inTok = ev.usage.prompt_tokens ?? inTok; outTok = ev.usage.completion_tokens ?? outTok; }
+          }
         }
       }
     } catch (err) {
@@ -837,6 +979,8 @@
   $("emailInput").addEventListener("change", () => {
     if ($("rememberEmail").checked) localStorage.setItem(S.EMAIL, $("emailInput").value.trim());
   });
+  ["baseUrlInput", "customModelInput"].forEach(id => $(id).addEventListener("input", onCfgInput));
+  $("protoSelect").addEventListener("change", onCfgInput);
   $("passwordInput").addEventListener("keydown", e => { if (e.key === "Enter") loginUser(); });
 
   initFromStorage();
