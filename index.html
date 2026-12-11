@@ -265,7 +265,7 @@
     <div class="status" id="authStatus">Chưa đăng nhập.</div>
 
     <h3>Claude API</h3>
-    <label for="apiKeyInput">API key (lưu trong localStorage của trình duyệt)</label>
+    <label for="apiKeyInput">API key (lưu trên tài khoản của bạn, tự điền khi đăng nhập)</label>
     <input id="apiKeyInput" type="password" placeholder="sk-ant-..." autocomplete="off" />
     <label for="tokenBudgetInput">Ngân sách token theo dõi</label>
     <input id="tokenBudgetInput" type="number" min="1000" step="1000" value="100000" />
@@ -304,7 +304,7 @@
   };
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
-  setPersistence(auth, browserLocalPersistence).catch(() => {});
+  const persistReady = setPersistence(auth, browserLocalPersistence).catch(() => {});
 
   const S = {
     KEY: "claude_api_key_v1", MODEL: "claude_model_v1", EMAIL: "firebase_saved_email_v1", STYLE: "bacgiap_style_v1",
@@ -407,6 +407,7 @@
   window.saveSettings = () => {
     const budget = Math.max(1000, Number($("tokenBudgetInput").value || 100000));
     localStorage.setItem(S.KEY, $("apiKeyInput").value.trim());
+    saveCloudKey($("apiKeyInput").value.trim());
     localStorage.setItem(S.BUDGET, String(budget));
     updateTokenUI();
     toast("Đã lưu cài đặt");
@@ -425,18 +426,69 @@
     const password = $("passwordInput").value;
     if (!email || !password) { $("authStatus").textContent = "Nhập đủ email và mật khẩu."; return; }
     try {
+      $("authStatus").textContent = "Đang đăng nhập...";
+      await persistReady;
       await signInWithEmailAndPassword(auth, email, password);
       if ($("rememberEmail").checked) localStorage.setItem(S.EMAIL, email); else localStorage.removeItem(S.EMAIL);
       $("passwordInput").value = "";
     } catch (err) {
-      $("authStatus").textContent = "Lỗi đăng nhập: " + err.message;
+      const MAP = {
+        "auth/invalid-credential": "Sai email hoặc mật khẩu.",
+        "auth/wrong-password": "Sai mật khẩu.",
+        "auth/user-not-found": "Không có tài khoản với email này.",
+        "auth/invalid-email": "Email không hợp lệ.",
+        "auth/user-disabled": "Tài khoản đã bị vô hiệu hóa.",
+        "auth/too-many-requests": "Thử sai quá nhiều lần, đợi vài phút rồi thử lại.",
+        "auth/network-request-failed": "Lỗi mạng, kiểm tra kết nối.",
+        "auth/operation-not-allowed": "Chưa bật Email/Password trong Firebase Console, mục Authentication, Sign-in method.",
+        "auth/invalid-api-key": "API key Firebase không hợp lệ.",
+        "auth/api-key-not-valid.-please-pass-a-valid-api-key.": "API key Firebase không hợp lệ.",
+        "auth/operation-not-supported-in-this-environment": "Trình duyệt không cho đăng nhập khi mở file trực tiếp. Hãy chạy qua http://localhost hoặc https://.",
+        "auth/unauthorized-domain": "Tên miền này chưa được thêm vào Authentication, Settings, Authorized domains."
+      };
+      const hint = MAP[err.code] || err.message;
+      const fileHint = location.protocol === "file:" && !MAP[err.code] ? " (Bạn đang mở file trực tiếp, thử chạy qua http://localhost.)" : "";
+      $("authStatus").textContent = `Lỗi đăng nhập [${err.code || "không rõ"}]: ${hint}${fileHint}`;
+      toast("Đăng nhập thất bại");
     }
   };
-  window.logoutUser = async () => { await signOut(auth); };
+  window.logoutUser = async () => {
+    await signOut(auth);
+    localStorage.removeItem(S.KEY); $("apiKeyInput").value = "";
+    toast("Đã đăng xuất và xóa API key khỏi trình duyệt này");
+  };
 
   async function dbUrl(path) {
     const token = await currentUser.getIdToken();
     return `${firebaseConfig.databaseURL}/ai_logs/${currentUser.uid}${path}.json?auth=${encodeURIComponent(token)}`;
+  }
+
+  /* ---------- API key lưu riêng trên tài khoản ---------- */
+  async function secretUrl() {
+    const token = await currentUser.getIdToken();
+    return `${firebaseConfig.databaseURL}/ai_secrets/${currentUser.uid}/claude_key.json?auth=${encodeURIComponent(token)}`;
+  }
+  async function saveCloudKey(key) {
+    if (!currentUser) return;
+    try {
+      const res = await fetch(await secretUrl(), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(key || null) });
+      if (!res.ok) toast("Chưa lưu được API key lên tài khoản (cập nhật Rules ai_secrets)");
+    } catch (_) { toast("Lỗi mạng khi lưu API key"); }
+  }
+  let keyTimer;
+  const saveCloudKeyLater = key => { clearTimeout(keyTimer); keyTimer = setTimeout(() => saveCloudKey(key), 800); };
+  async function loadCloudKey() {
+    try {
+      const res = await fetch(await secretUrl());
+      if (!res.ok) { toast("Không đọc được API key từ tài khoản (cập nhật Rules ai_secrets)"); return; }
+      const cloud = await res.json();
+      const local = (localStorage.getItem(S.KEY) || "").trim();
+      if (cloud && typeof cloud === "string") {
+        if (cloud !== local) { localStorage.setItem(S.KEY, cloud); $("apiKeyInput").value = cloud; toast("Đã lấy API key từ tài khoản"); }
+      } else if (local) {
+        saveCloudKey(local);
+      }
+    } catch (_) {}
   }
 
   /* ---------- Lịch sử ---------- */
@@ -764,6 +816,7 @@
       $("userName").textContent = user.email;
       $("avatar").textContent = (user.email || "?")[0].toUpperCase();
       loadHistory();
+      loadCloudKey();
     } else {
       $("authStatus").textContent = "Chưa đăng nhập.";
       $("userName").textContent = "Chưa đăng nhập";
@@ -773,7 +826,10 @@
   });
 
   // Tự lưu mọi thay đổi, không cần bấm nút
-  $("apiKeyInput").addEventListener("input", () => localStorage.setItem(S.KEY, $("apiKeyInput").value.trim()));
+  $("apiKeyInput").addEventListener("input", () => {
+    const k = $("apiKeyInput").value.trim();
+    localStorage.setItem(S.KEY, k); saveCloudKeyLater(k);
+  });
   $("tokenBudgetInput").addEventListener("change", () => {
     localStorage.setItem(S.BUDGET, String(Math.max(1000, Number($("tokenBudgetInput").value || 100000))));
     updateTokenUI();
