@@ -266,7 +266,7 @@
 
     <h3>Claude API</h3>
     <label for="baseUrlInput">Base URL (để trống = api.anthropic.com)</label>
-    <input id="baseUrlInput" type="url" placeholder="https://api.nhubcode.io.vn/v1" autocomplete="off" />
+    <input id="baseUrlInput" type="url" placeholder="https://calm-waterfall-6136.vugiap348.workers.dev/v1" autocomplete="off" />
     <label for="customModelInput">Tên model tùy chỉnh (để trống = dùng ô chọn model)</label>
     <input id="customModelInput" type="text" placeholder="claude-sonnet-5.5-high" autocomplete="off" />
     <label for="protoSelect">Giao thức</label>
@@ -447,7 +447,7 @@
     saveCloudConfigLater();
   }
   window.usePreset = () => {
-    $("baseUrlInput").value = "https://api.nhubcode.io.vn/v1";
+    $("baseUrlInput").value = "https://calm-waterfall-6136.vugiap348.workers.dev/v1";
     $("customModelInput").value = "claude-sonnet-5.5-high";
     $("protoSelect").value = "openai";
     onCfgInput(); toast("Đã điền sẵn, giờ dán API key");
