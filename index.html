@@ -312,7 +312,7 @@
     <button type="button" id="toBottom" class="to-bottom" aria-label="Cuộn xuống cuối"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button>
 <div class="composer-wrap">
       <div class="attachments" id="attachments"></div>
-      <div class="tools"><button type="button" class="tgl" id="webBtn" title="Cho Bác Giáp tra cứu web (cần API kiểu Anthropic)">Tìm web</button><button type="button" class="tgl" id="thinkBtn" title="Bấm để đổi mức suy nghĩ: tắt / vừa / sâu">Suy nghĩ: tắt</button><button type="button" class="tgl on" id="bgBtn" title="Giữ màn hình sáng khi đang trả lời, báo khi xong lúc cháu ở tab/app khác, tự thử lại khi quay về nếu bị ngắt">Chạy nền</button><button type="button" class="tgl on" id="fastBtn" title="Dùng model nhẹ (Haiku), tắt suy nghĩ sâu, trả lời gọn để ra chữ nhanh hơn">Nhanh</button></div>
+      <div class="tools"><button type="button" class="tgl" id="webBtn" title="Cho Bác Giáp tra cứu web (cần API kiểu Anthropic)">Tìm web</button><button type="button" class="tgl" id="thinkBtn" title="Bấm để đổi mức suy nghĩ: tắt / vừa / sâu">Suy nghĩ: tắt</button><button type="button" class="tgl on" id="bgBtn" title="Giữ màn hình sáng khi đang trả lời, báo khi xong lúc cháu ở tab/app khác, tự thử lại khi quay về nếu bị ngắt">Chạy nền</button><button type="button" class="tgl on" id="fastBtn" title="Dùng model nhẹ (Haiku), tắt suy nghĩ sâu, trả lời gọn để ra chữ nhanh hơn">Nhanh</button><button type="button" class="tgl" id="resBtn" title="Bác tự tìm nhiều nguồn, đối chiếu rồi viết bài luận có chú thích và tài liệu tham khảo (chậm và tốn token hơn)">Viết luận</button></div>
       <div class="composer">
         <button class="clip" type="button" onclick="$('fileInput').click()" aria-label="Đính kèm file" title="Đính kèm file">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 01-7.8-7.8l8.6-8.6a3.7 3.7 0 015.2 5.2l-8.6 8.6a1.8 1.8 0 01-2.6-2.6l7.9-7.9"/></svg>
@@ -524,7 +524,7 @@
   const STYLES = {
     bua: " Phong cách: BỰA HẾT CỠ, lầy lội tối đa, kiểu bác già vui tính nhất hệ mặt trời. Câu nào cũng phải có muối: chơi chữ, ví von trời ơi đất hỡi, cường điệu phi thực tế, tự phong cho mình danh hiệu (\"đại sư phụ\", \"thánh tra cứu\"...), tự khen quá lố rồi tự dìm hàng, than thở vô lý, giả vờ kịch tính hoá chuyện nhỏ, thỉnh thoảng cà khịa cháu một cách dễ thương. Mỗi câu đùa chỉ một dòng ngắn, đừng lặp lại câu cũ và đừng để đùa làm câu trả lời dài ra. Chỉ đùa vui, không xúc phạm hay công kích ai. Dù bựa đến đâu, phần giải đáp vẫn phải đúng và đầy đủ, đùa xen kẽ chứ không thay thế câu trả lời. Riêng nội dung bên trong khối tệp ```file:...``` thì viết nghiêm túc, sạch sẽ, không chêm câu đùa."
   };
-  const systemPrompt = () => BASE + STYLES.bua + (fastOn ? " Trả lời NGẮN GỌN, vào thẳng vấn đề ngay câu đầu, không dài dòng, không lặp lại câu hỏi." : "") + CODE + ART + memPrompt() + (webOn ? " Hôm nay là " + new Date().toLocaleDateString("vi-VN") + ". Có công cụ tìm web: dùng khi cần thông tin mới hoặc cần kiểm chứng, và trả lời dựa trên kết quả." : "") + projPrompt() + (wantsFile() ? FILEHELP : "");
+  const systemPrompt = () => BASE + STYLES.bua + (fastOn && !resOn ? " Trả lời NGẮN GỌN, vào thẳng vấn đề ngay câu đầu, không dài dòng, không lặp lại câu hỏi." : "") + CODE + ART + memPrompt() + (resOn ? RES + WRITE : "") + (webOn || resOn ? " Hôm nay là " + new Date().toLocaleDateString("vi-VN") + ". Có công cụ tìm web: dùng khi cần thông tin mới hoặc cần kiểm chứng, và trả lời dựa trên kết quả." : "") + projPrompt() + (wantsFile() ? FILEHELP : "");
   function setCustomModel(m) {
     const sel = $("modelSelect");
     localStorage.setItem(S.CMODEL, m);
@@ -1000,7 +1000,7 @@
     if (proto === "anthropic") {
       const headers = { "Content-Type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" };
       if (official) headers["anthropic-dangerous-direct-browser-access"] = "true"; else headers["Authorization"] = "Bearer " + apiKey;
-      return fetch(base + "/messages", { method: "POST", signal, headers, body: JSON.stringify(Object.assign({ model, max_tokens: outMax() + (opts.think || 0), stream: true, system: official ? [{ type: "text", text: systemPrompt(), cache_control: { type: "ephemeral" } }] : systemPrompt(), messages: official ? cacheMark(ctx()) : ctx() }, opts.think ? { thinking: { type: "enabled", budget_tokens: opts.think } } : {}, opts.web ? { tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 5 }] } : {})) });
+      return fetch(base + "/messages", { method: "POST", signal, headers, body: JSON.stringify(Object.assign({ model, max_tokens: outMax() + (opts.think || 0), stream: true, system: official ? [{ type: "text", text: systemPrompt(), cache_control: { type: "ephemeral" } }] : systemPrompt(), messages: official ? cacheMark(ctx()) : ctx() }, opts.think ? { thinking: { type: "enabled", budget_tokens: opts.think } } : {}, opts.web ? { tools: [{ type: "web_search_20250305", name: "web_search", max_uses: opts.uses || 5 }] } : {})) });
     }
     return fetch(base + "/chat/completions", { method: "POST", signal, headers: { "Content-Type": "application/json", "Authorization": "Bearer " + apiKey },
       body: JSON.stringify({ model, max_tokens: outMax(), stream: true, stream_options: { include_usage: true }, messages: toOpenAI() }) });
@@ -1053,11 +1053,11 @@
   async function gen0(prompt, files = [], redoRec) {
     const apiKey = (localStorage.getItem(S.KEY) || $("apiKeyInput").value).trim();
     const selModel = $("modelSelect").value;
-    let model = (fastOn && STD_MODELS.includes(selModel)) ? "claude-haiku-5-5" : selModel;
+    let model = (fastOn && !resOn && STD_MODELS.includes(selModel)) ? "claude-haiku-5-5" : selModel;
     $("welcome").style.display = "none";
     const body = addAI(); body.classList.add("typing"); scrollDown(true); setBusy(true);
     abortCtl = new AbortController();
-    const opts = { think: fastOn ? 0 : THINK_LV[thinkLv], web: webOn };
+    const opts = { think: resOn ? Math.max(THINK_LV[thinkLv], 4000) : fastOn ? 0 : THINK_LV[thinkLv], web: webOn || resOn, uses: resOn ? 15 : 5 };
     const ui = { think: null, done: false, src: [], cur: null, jbuf: "", wst: null };
     const col = body.parentElement;
     const ensureThink = () => { if (!ui.think) { ui.think = document.createElement("details"); ui.think.className = "think"; ui.think.open = true; ui.think.innerHTML = '<summary>Đang suy nghĩ…</summary><div class="tt"></div>'; col.insertBefore(ui.think, body); } return ui.think; };
@@ -1172,7 +1172,8 @@
     }
     text = applyMem(text);
     if (!text) text = "Không có nội dung trả về.";
-    if (ui.src.length) text += "\n\n**Nguồn:**\n" + ui.src.slice(0, 6).map(s => "- [" + String(s.title).replace(/[\[\]]/g, "") + "](" + s.url.replace(/\)/g, "%29") + ")").join("\n");
+    const rest = resOn ? ui.src.filter(s => !text.includes(s.url)) : ui.src;
+    if (rest.length) text += "\n\n**" + (resOn ? "Nguồn đã tra cứu thêm" : "Nguồn") + ":**\n" + rest.slice(0, resOn ? 12 : 6).map(s => "- [" + String(s.title).replace(/[\[\]]/g, "") + "](" + s.url.replace(/\)/g, "%29") + ")").join("\n");
     body.innerHTML = md(text);
     messages.push({ role: "assistant", content: text });
 
@@ -1710,9 +1711,20 @@
   /* ===== Chế độ nhanh ===== */
   const STD_MODELS = ["claude-fable-5-2", "claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"];
   let fastOn = localStorage.getItem("bacgiap_fast_v1") !== "0";
-  const outMax = () => fastOn ? Math.min(maxTok(), 3000) : maxTok();
+  const outMax = () => resOn ? Math.max(maxTok(), 12000) : fastOn ? Math.min(maxTok(), 3000) : maxTok();
   $("fastBtn").onclick = () => { fastOn = !fastOn; localStorage.setItem("bacgiap_fast_v1", fastOn ? "1" : "0"); $("fastBtn").classList.toggle("on", fastOn); toast(fastOn ? "Chế độ nhanh: bật" : "Chế độ nhanh: tắt (dùng đúng model đã chọn)"); };
   $("fastBtn").classList.toggle("on", fastOn);
+
+  /* ===== Viết luận / nghiên cứu ===== */
+  const RES = " CHẾ ĐỘ VIẾT LUẬN/NGHIÊN CỨU: giữ giọng nghiêm túc, học thuật (bỏ phong cách đùa cho bài này). Quy trình: (1) tự chia đề tài thành 3-6 câu hỏi nhỏ; (2) tìm web nhiều lần với từ khóa khác nhau, ưu tiên nguồn gốc và uy tín (cơ quan nhà nước, tạp chí khoa học, báo lớn, tổ chức quốc tế); (3) đối chiếu các nguồn, nêu rõ chỗ mâu thuẫn hoặc thiếu dữ liệu, tuyệt đối không bịa số liệu hay trích dẫn. Bài viết gồm: tiêu đề, mở bài nêu luận điểm, thân bài chia mục có lập luận và dẫn chứng, kết luận. Mọi số liệu hay khẳng định lấy từ nguồn phải kèm chú thích [1], [2]…; diễn đạt lại bằng lời của mình, không chép nguyên văn dài. Cuối bài có mục 'Tài liệu tham khảo' đánh số khớp với chú thích, mỗi mục gồm tên bài, tên trang và URL lấy đúng từ kết quả tìm. Nếu cháu chưa nêu độ dài, đối tượng hay góc nhìn thì viết bản khoảng 1000-1500 từ rồi hỏi cháu muốn chỉnh gì.";
+  const WRITE = " QUY TẮC VIẾT NGHIÊM NGẶT (áp dụng ngay từ bản đầu, rồi tự đọc lại và sửa từng chỗ vi phạm trước khi gửi; không nhắc tới các quy tắc này trong bài). Trước khi viết, cân nhắc từng thuật ngữ, chọn từ chính xác nhất, phân biệt sắc thái các từ gần nghĩa, giữ thuật ngữ nhất quán cả bài. NỘI DUNG: không viết về 'ý nghĩa', 'tầm quan trọng', 'di sản', 'xu hướng lớn'; mỗi chi tiết chỉ nói nó là gì, muốn nói nó quan trọng thì đưa sự kiện hoặc con số cụ thể. Không khen chung chung, mọi nhận định phải kèm sự thật kiểm chứng được (ai, cái gì, khi nào, bao nhiêu). Không kết câu bằng nhận định về ý nghĩa ('góp phần làm nổi bật', 'qua đó cho thấy'); không để sự việc 'nhấn mạnh', 'khẳng định' điều gì. Không giọng quảng cáo, không tính từ tích cực thiếu dữ kiện, không lời dạy đời ('cần lưu ý rằng'). Không tóm tắt cuối mục, không kết luận lặp ý (nói xong thì dừng), không mục 'Thách thức và triển vọng' theo công thức, không nhồi liên hệ xã hội hay sinh thái khi không có dữ kiện. NGÔN NGỮ: tránh khuôn sáo ('đóng vai trò then chốt', 'bức tranh toàn cảnh', 'góp phần quan trọng', 'không ngừng phát triển', 'mang tính đột phá', 'hành trình'); không dùng 'không chỉ… mà còn…' hay 'không phải X, mà là Y'; không liệt kê ba mục hay ba tính từ cho đủ nhịp, cần mấy mục thì liệt kê đúng ngần ấy; không quy kết mơ hồ ('nhiều chuyên gia cho rằng'), phải nêu tên người hoặc tổ chức, không có thì bỏ câu; gọi một đối tượng bằng một tên ổn định; chỉ dùng 'từ A đến B' khi hai đầu cùng thang đo. ĐỊNH DẠNG: tiêu đề theo chính tả thường, không in đậm trong thân bài, không emoji, không dấu gạch dài (—), dùng dấu phẩy, hai chấm, ngoặc đơn hoặc tách câu. TRÍCH DẪN (quan trọng nhất): chỉ dẫn nguồn có trong kết quả tìm, không bịa link, DOI hay số trang; nguồn phải thật sự chứa điều gán cho nó; không nhồi tài liệu tham khảo cho đủ số lượng; giải thích được từng lựa chọn viết, không giải thích được thì xóa. Các quy tắc này giúp bài cụ thể và sạch hơn, không phải danh sách từ cấm máy móc; xóa dấu hiệu bề mặt mà nguồn hay thông tin sai thì bài vẫn hỏng.";
+  const PH = $("promptInput").placeholder;
+  let resOn = false;
+  $("resBtn").onclick = () => {
+    resOn = !resOn; $("resBtn").classList.toggle("on", resOn);
+    $("promptInput").placeholder = resOn ? "Nhập đề tài hoặc câu hỏi để bác tìm nguồn và viết luận…" : PH;
+    if (resOn) toast("Viết luận: bác sẽ tìm web nhiều lần, lâu và tốn token hơn bình thường");
+  };
 
   $("lenSelect").value = String(maxTok());
   $("convSearch").addEventListener("input", renderConvList);
