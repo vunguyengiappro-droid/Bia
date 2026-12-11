@@ -186,6 +186,45 @@
     .welcome h1 { font-size: 28px; }
     .stats { grid-template-columns: 1fr; }
   }
+
+  .main { position: relative; }
+  .topbar { flex-wrap: wrap; }
+  .topbar .model-pick { font-size: 13px; max-width: 46vw; }
+  .conv-search { margin: 4px 12px 6px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; }
+  .msg.ai .body table { border-collapse: collapse; margin: 0 0 12px; display: block; overflow-x: auto; max-width: 100%; font-size: .93em; }
+  .msg.ai .body th, .msg.ai .body td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; }
+  .msg.ai .body th { background: var(--code-bg); }
+  .msg.ai .body hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+  .msg.ai .body pre code { display: block; }
+  .codebar { display: flex; justify-content: space-between; align-items: center; font: 12px var(--sans); color: var(--muted); margin: -4px 0 8px; }
+  .codebar button, .retry { border: none; background: none; color: var(--muted); font: 12px var(--sans); padding: 2px 4px; border-radius: 6px; }
+  .codebar button:hover, .retry:hover { color: var(--text); }
+  .filecard { display: flex; align-items: center; gap: 10px; border: 1px solid var(--border); background: var(--surface); border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; font-family: var(--sans); font-size: 14px; }
+  .filecard .fi { width: 38px; height: 38px; border-radius: 8px; background: var(--sidebar); color: var(--accent); display: grid; place-items: center; font-size: 11px; font-weight: 600; flex-shrink: 0; }
+  .filecard .fn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  .filecard .fs { color: var(--muted); font-size: 12px; }
+  .filecard button { border: 1px solid var(--border); background: var(--bg); border-radius: 8px; padding: 6px 12px; font-size: 13px; }
+  .filecard button:hover { border-color: var(--accent); color: var(--accent); }
+  .msg-act.edit { align-self: center; border: none; background: none; color: var(--muted); font: 12px var(--sans); margin-right: 6px; }
+  .msg-act.edit:hover { color: var(--text); }
+  .to-bottom { display: none; position: absolute; left: 50%; transform: translateX(-50%); bottom: 118px; width: 36px; height: 36px; place-items: center; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow); z-index: 5; }
+  .to-bottom.show { display: grid; }
+  :root { --hl1: #b5573a; --hl2: #2f7d5b; --hl3: #3b6fb6; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --hl1: #e8896a; --hl2: #7cc7a0; --hl3: #7fb1ee; } }
+  :root[data-theme="dark"] { --hl1: #e8896a; --hl2: #7cc7a0; --hl3: #7fb1ee; }
+  .hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-built_in { color: var(--hl1); }
+  .hljs-string, .hljs-attr, .hljs-symbol, .hljs-template-variable { color: var(--hl2); }
+  .hljs-number, .hljs-title, .hljs-type, .hljs-function { color: var(--hl3); }
+  .hljs-comment, .hljs-quote { color: var(--muted); font-style: italic; }
+  .codebar > span:last-child { display: flex; gap: 6px; }
+  .runbox { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 60; display: grid; place-items: center; padding: 16px; }
+  .runbox > div { width: min(1100px, 100%); height: 88vh; background: var(--surface); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; }
+  .runbox header { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--border); }
+  .runbox header button { border: none; background: none; font-size: 18px; color: var(--muted); }
+  .runbox iframe { flex: 1; border: none; background: #fff; }
+  .projbox { display: flex; align-items: center; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font-size: 13px; }
+  .projbox[hidden] { display: none; }
+  .projbox button { border: none; background: none; padding: 6px 8px; color: var(--text); }
 </style>
 </head>
 <body>
@@ -200,7 +239,8 @@
       Cuộc trò chuyện mới
     </button>
     <div class="side-title">Gần đây</div>
-    <div class="conv-list" id="convList"><div class="empty-note">Đăng nhập để xem lịch sử.</div></div>
+    <input id="convSearch" type="search" class="conv-search" placeholder="Tìm cuộc trò chuyện…" aria-label="Tìm cuộc trò chuyện" />
+<div class="conv-list" id="convList"><div class="empty-note">Đăng nhập để xem lịch sử.</div></div>
     <div class="side-foot">
       <div class="meter">
         <span id="meterText">Token còn lại: 100,000</span>
@@ -217,8 +257,17 @@
   <main class="main">
     <div class="topbar">
       <button class="menu-btn" onclick="toggleSidebar()" aria-label="Mở/đóng thanh bên"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
-      <select class="model-pick" id="modelSelect" style="margin-left:auto" onchange="onModelChange()" aria-label="Model">
-        <option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
+      <span class="projbox" id="projBox" hidden><button type="button" id="projBtn" title="Bấm để vẽ lại bản đồ"></button><button type="button" id="projX" aria-label="Bỏ dự án">×</button></span>
+      <span style="margin-left:auto"></span>
+      <select class="model-pick" id="lenSelect" onchange="localStorage.setItem('claude_max_tokens_v1', this.value)" aria-label="Độ dài tối đa" title="Độ dài tối đa của câu trả lời">
+        <option value="2048">Ngắn</option><option value="4096">Vừa</option><option value="8192">Dài</option><option value="16000">Rất dài</option>
+      </select>
+      <select class="model-pick" id="exportSelect" onchange="exportChat(this.value); this.value=''" aria-label="Xuất cuộc trò chuyện" title="Xuất cuộc trò chuyện này">
+        <option value="">⤓ Xuất chat</option><option value="md">Markdown (.md)</option><option value="docx">Word (.docx)</option><option value="pdf">PDF (in ra)</option><option value="json">JSON</option>
+      </select>
+      <select class="model-pick" id="modelSelect" onchange="onModelChange()" aria-label="Model">
+        <option value="claude-fable-5-2">Claude Fable 5.2</option>
+<option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
         <option value="claude-opus-5-5">Claude Opus 5.5</option>
         <option value="claude-haiku-5-5">Claude Haiku 5.5</option>
       </select>
@@ -233,12 +282,15 @@
       <div class="thread" id="thread"></div>
     </div>
 
-    <div class="composer-wrap">
+    <button type="button" id="toBottom" class="to-bottom" aria-label="Cuộn xuống cuối"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button>
+<div class="composer-wrap">
       <div class="attachments" id="attachments"></div>
       <div class="composer">
         <button class="clip" type="button" onclick="$('fileInput').click()" aria-label="Đính kèm file" title="Đính kèm file">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 01-7.8-7.8l8.6-8.6a3.7 3.7 0 015.2 5.2l-8.6 8.6a1.8 1.8 0 01-2.6-2.6l7.9-7.9"/></svg>
         </button>
+        <button class="clip" type="button" onclick="pickProject()" aria-label="Chọn thư mục dự án" title="Chọn thư mục dự án (tự vẽ bản đồ code, tự cập nhật)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></button>
+        <input type="file" id="dirInput" webkitdirectory hidden />
         <input type="file" id="fileInput" multiple hidden />
         <textarea id="promptInput" rows="1" placeholder="Nhắn cho Bác Giáp hoặc đính kèm file..." oninput="autoGrow(this)" onkeydown="onKey(event)"></textarea>
         <button class="send" id="sendBtn" onclick="onSendClick()" aria-label="Gửi">
@@ -349,7 +401,7 @@
 
   /* ---------- Markdown nhẹ ---------- */
   function inline(s) {
-    return s.replace(/`([^`]+)`/g, "<code>$1</code>")
+    return s.replace(/`([^`]+)`/g, "<code>$1</code>").replace(/~~([^~]+)~~/g, "<del>$1</del>")
             .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
             .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
             .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
@@ -360,24 +412,27 @@
     parts.forEach((part, i) => {
       if (i % 2 === 1) {
         const nl = part.indexOf("\n");
-        const code = nl >= 0 ? part.slice(nl + 1) : part;
-        out += "<pre><code>" + esc(code.replace(/\n$/, "")) + "</code></pre>";
+        const code = nl >= 0 ? part.slice(nl + 1) : part; const lang = (nl >= 0 ? part.slice(0, nl) : "").trim();
+        out += codeHtml(lang, code.replace(/\n$/, ""));
         return;
       }
       const lines = esc(part).split("\n");
-      let html = "", list = null, para = [];
+      let html = "", list = null, para = [], tbl = [];
       const flushP = () => { if (para.length) { html += "<p>" + inline(para.join("<br>")) + "</p>"; para = []; } };
       const flushL = () => { if (list) { html += `</${list}>`; list = null; } };
+      const flushT = () => { if (!tbl.length) return; const rows = tbl.map(r => r.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim())); tbl = []; const sep = rows.length > 1 && rows[1].every(c => /^:?-{2,}:?$/.test(c)); const head = sep ? rows[0] : null; const body = sep ? rows.slice(2) : rows; html += "<table>" + (head ? "<thead><tr>" + head.map(c => "<th>" + inline(c) + "</th>").join("") + "</tr></thead>" : "") + "<tbody>" + body.map(r => "<tr>" + r.map(c => "<td>" + inline(c) + "</td>").join("") + "</tr>").join("") + "</tbody></table>"; };
       for (const ln of lines) {
         let m;
-        if ((m = ln.match(/^(#{1,3})\s+(.*)$/))) { flushP(); flushL(); const n = m[1].length; html += `<h${n}>${inline(m[2])}</h${n}>`; }
+        if (/^\s*\|.*\|\s*$/.test(ln)) { flushP(); flushL(); tbl.push(ln); continue; } flushT();
+        if (/^\s*([-*_])\1{2,}\s*$/.test(ln)) { flushP(); flushL(); html += "<hr>"; continue; }
+        if ((m = ln.match(/^(#{1,6})\s+(.*)$/))) { flushP(); flushL(); const n = m[1].length; html += `<h${n}>${inline(m[2])}</h${n}>`; }
         else if ((m = ln.match(/^\s*[-*]\s+(.*)$/))) { flushP(); if (list !== "ul") { flushL(); html += "<ul>"; list = "ul"; } html += "<li>" + inline(m[1]) + "</li>"; }
         else if ((m = ln.match(/^\s*\d+[.)]\s+(.*)$/))) { flushP(); if (list !== "ol") { flushL(); html += "<ol>"; list = "ol"; } html += "<li>" + inline(m[1]) + "</li>"; }
         else if ((m = ln.match(/^&gt;\s?(.*)$/))) { flushP(); flushL(); html += "<blockquote>" + inline(m[1]) + "</blockquote>"; }
         else if (!ln.trim()) { flushP(); flushL(); }
         else { flushL(); para.push(ln); }
       }
-      flushP(); flushL();
+      flushP(); flushL(); flushT();
       out += html;
     });
     return out;
@@ -428,13 +483,11 @@
     if (e.key === "Escape") { closeSettings(); closeSidebar(); }
   });
   $("chat").addEventListener("click", () => { if (isMobile()) closeSidebar(); });
-  const BASE = "Bạn tên là Bác Giáp, trợ lý AI cá nhân của người dùng. Luôn xưng là \"bác\" và gọi người dùng là \"cháu\" (trừ khi người dùng yêu cầu cách xưng hô khác). Trả lời bằng tiếng Việt trừ khi người dùng dùng ngôn ngữ khác. Nội dung kiến thức luôn phải chính xác, không bịa.";
+  const BASE = "Bạn tên là Bác Giáp, trợ lý AI cá nhân của người dùng. Luôn xưng là \"bác\" và gọi người dùng là \"cháu\" (trừ khi người dùng yêu cầu cách xưng hô khác). Trả lời bằng tiếng Việt trừ khi người dùng dùng ngôn ngữ khác. Nội dung kiến thức luôn phải chính xác, không bịa. Trả lời đúng trọng tâm, không nhắc lại câu hỏi, không tóm tắt lặp lại ở cuối, chỉ dài khi thật sự cần.";
   const STYLES = {
-    bua: " Phong cách: hài hước siêu bựa, lầy lội kiểu bác già vui tính. Chêm câu đùa, chơi chữ, ví von trời ơi đất hỡi, cường điệu hài hước, thỉnh thoảng tự khen mình quá lố hoặc than thở phi lý cho vui. Đùa nhẹ nhàng, không xúc phạm hay công kích ai. Dù bựa đến đâu, phần giải đáp vẫn phải đúng và đầy đủ, đùa xen kẽ chứ không thay thế câu trả lời.",
-    than: " Phong cách: ấm áp, gần gũi, dễ hiểu như bác lớn tuổi hiền hậu, thỉnh thoảng đùa nhẹ.",
-    nghiem: " Phong cách: nghiêm túc, ngắn gọn, đi thẳng vào vấn đề, vẫn xưng bác gọi cháu."
+    bua: " Phong cách: BỰA HẾT CỠ, lầy lội tối đa, kiểu bác già vui tính nhất hệ mặt trời. Câu nào cũng phải có muối: chơi chữ, ví von trời ơi đất hỡi, cường điệu phi thực tế, tự phong cho mình danh hiệu (\"đại sư phụ\", \"thánh tra cứu\"...), tự khen quá lố rồi tự dìm hàng, than thở vô lý, giả vờ kịch tính hoá chuyện nhỏ, thỉnh thoảng cà khịa cháu một cách dễ thương. Mỗi câu đùa chỉ một dòng ngắn, đừng lặp lại câu cũ và đừng để đùa làm câu trả lời dài ra. Chỉ đùa vui, không xúc phạm hay công kích ai. Dù bựa đến đâu, phần giải đáp vẫn phải đúng và đầy đủ, đùa xen kẽ chứ không thay thế câu trả lời. Riêng nội dung bên trong khối tệp ```file:...``` thì viết nghiêm túc, sạch sẽ, không chêm câu đùa."
   };
-  const systemPrompt = () => BASE + STYLES.bua;
+  const systemPrompt = () => BASE + STYLES.bua + CODE + projPrompt() + (wantsFile() ? FILEHELP : "");
   function setCustomModel(m) {
     const sel = $("modelSelect");
     localStorage.setItem(S.CMODEL, m);
@@ -690,8 +743,9 @@
   function renderConvList() {
     const list = $("convList");
     if (!currentUser) { list.innerHTML = '<div class="empty-note">Đăng nhập để xem lịch sử.</div>'; return; }
-    const gs = groups();
-    if (!gs.length) { list.innerHTML = '<div class="empty-note">Chưa có cuộc trò chuyện nào.</div>'; return; }
+    const q = ($("convSearch")?.value || "").trim().toLowerCase().normalize("NFC"); const all = groups();
+    const gs = q ? all.filter(g => g.items.some(r => (convTitle(g) + " " + r.prompt + " " + r.reply).toLowerCase().normalize("NFC").includes(q))) : all;
+    if (!gs.length) { list.innerHTML = '<div class="empty-note">' + (q ? "Không tìm thấy." : "Chưa có cuộc trò chuyện nào.") + '</div>'; return; }
     list.innerHTML = gs.map(g => `
       <div class="conv ${g.key === convId ? "active" : ""}" data-k="${esc(g.key)}">
         <span class="t" title="Bấm đúp để đổi tên">${esc(convTitle(g))}</span>
@@ -744,13 +798,14 @@
     for (const r of g.items) {
       const att = (r.attachments || []).map(n => ({ name: n }));
       messages.push({ role: "user", content: r.prompt + (att.length ? `\n[Đã đính kèm trước đó: ${att.map(a => a.name).join(", ")}]` : "") }, { role: "assistant", content: r.reply });
+      if (r.fileTexts?.length) messages[messages.length - 2].content = [...r.fileTexts.map(f => ({ type: "text", text: `[File: ${f.name}]\n\`\`\`\n${f.text}\n\`\`\`` })), { type: "text", text: r.prompt }];
       addUser(r.prompt, att);
       const b = addAI(); b.innerHTML = md(r.reply); addFoot(b, r.totalTokens);
     }
     $("welcome").style.display = "none";
     renderConvList();
     $("sidebar").classList.remove("open");
-    scrollDown();
+    scrollDown(true); postRender();
   }
   async function deleteConv(key) {
     if (!currentUser) return;
@@ -772,7 +827,7 @@
   };
 
   /* ---------- Giao diện chat ---------- */
-  function scrollDown() { const c = $("chat"); c.scrollTop = c.scrollHeight; }
+  function scrollDown(force) { const c = $("chat"); if (force || c.scrollHeight - c.scrollTop - c.clientHeight < 140) c.scrollTop = c.scrollHeight; }
   function fileChipHtml(f) {
     if (f.preview) return `<img src="${f.preview}" alt="${esc(f.name)}" />`;
     return `<div class="chip"><div class="ic">${esc(extOf(f.name).slice(0,4).toUpperCase() || "FILE")}</div><span class="nm">${esc(f.name)}</span></div>`;
@@ -821,6 +876,7 @@
   /* ---------- Đính kèm file ---------- */
   let pending = [];
   const TEXT_EXT = "txt md markdown csv tsv json xml html htm css js mjs ts jsx tsx py java c h cpp cs go rs php rb sql yaml yml log ini sh bat tex srt vtt".split(" ");
+  TEXT_EXT.push(..."svg vue svelte kt swift lua r toml env conf properties gradle dart scala pl m ipynb".split(" "));
   const extOf = n => (n.split(".").pop() || "").toLowerCase();
   const loadScript = url => new Promise((ok, no) => { const el = document.createElement("script"); el.src = url; el.onload = ok; el.onerror = () => no(new Error("Không tải được thư viện đọc file")); document.head.appendChild(el); });
   const readAs = (file, how) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r[how](file); });
@@ -829,7 +885,7 @@
   async function shrinkImage(file) {
     const url = await readAs(file, "readAsDataURL");
     const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
-    const k = Math.min(1, 1800 / Math.max(img.width, img.height));
+    const k = Math.min(1, 1568 / Math.max(img.width, img.height));
     const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
     c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
     const out = c.toDataURL("image/jpeg", 0.85);
@@ -838,13 +894,14 @@
 
   async function processFile(file, item) {
     const ext = extOf(file.name);
-    if (file.type.startsWith("image/")) {
+    if (file.type.startsWith("image/") && ext !== "svg") {
       item.kind = "image";
       if (file.size > 3.5 * 1024 * 1024 || !/^image\/(jpeg|png|gif|webp)$/.test(file.type)) Object.assign(item, await shrinkImage(file));
       else { item.media_type = file.type; item.data = await b64(file); item.preview = "data:" + file.type + ";base64," + item.data; }
     } else if (ext === "pdf" || file.type === "application/pdf") {
       if (file.size > 25 * 1024 * 1024) throw new Error("PDF lớn hơn 25MB");
-      item.kind = "pdf"; item.data = await b64(file);
+      const tx = await pdfText(file).catch(() => null);
+      if (tx) { item.kind = "text"; item.text = tx; } else { item.kind = "pdf"; item.data = await b64(file); }
     } else if (ext === "docx") {
       if (!window.mammoth) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js");
       item.kind = "text"; item.text = (await window.mammoth.extractRawText({ arrayBuffer: await readAs(file, "readAsArrayBuffer") })).value;
@@ -852,6 +909,14 @@
       if (!window.XLSX) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");
       const wb = window.XLSX.read(await readAs(file, "readAsArrayBuffer"), { type: "array" });
       item.kind = "text"; item.text = wb.SheetNames.map(n => `# Sheet: ${n}\n` + window.XLSX.utils.sheet_to_csv(wb.Sheets[n])).join("\n\n");
+    } else if (ext === "rar") {
+      if (file.size > 60 * 1024 * 1024) throw new Error("RAR lớn hơn 60MB");
+      item.kind = "text"; item.text = await rarText(new Uint8Array(await readAs(file, "readAsArrayBuffer")));
+    } else if (["pptx", "odt", "odp", "ods", "epub", "zip"].includes(ext)) {
+      if (!window.JSZip) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js");
+      item.kind = "text"; item.text = await zipText(await window.JSZip.loadAsync(await readAs(file, "readAsArrayBuffer")), ext);
+    } else if (ext === "rtf") {
+      item.kind = "text"; item.text = rtfText(await readAs(file, "readAsText"));
     } else if (TEXT_EXT.includes(ext) || file.type.startsWith("text/")) {
       item.kind = "text"; item.text = await readAs(file, "readAsText");
     } else throw new Error("Chưa hỗ trợ định dạng ." + (ext || "?"));
@@ -886,7 +951,7 @@
 
   /* ---------- Gọi Claude (streaming) ---------- */
   function toOpenAI() {
-    return [{ role: "system", content: systemPrompt() }, ...messages.map(m => ({
+    return [{ role: "system", content: systemPrompt() }, ...ctx().map(m => ({
       role: m.role,
       content: typeof m.content === "string" ? m.content : m.content.map(b =>
         b.type === "image" ? { type: "image_url", image_url: { url: `data:${b.source.media_type};base64,${b.source.data}` } }
@@ -898,10 +963,10 @@
     if (proto === "anthropic") {
       const headers = { "Content-Type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" };
       if (official) headers["anthropic-dangerous-direct-browser-access"] = "true"; else headers["Authorization"] = "Bearer " + apiKey;
-      return fetch(base + "/messages", { method: "POST", signal, headers, body: JSON.stringify({ model, max_tokens: 4096, stream: true, system: systemPrompt(), messages }) });
+      return fetch(base + "/messages", { method: "POST", signal, headers, body: JSON.stringify({ model, max_tokens: maxTok(), stream: true, system: official ? [{ type: "text", text: systemPrompt(), cache_control: { type: "ephemeral" } }] : systemPrompt(), messages: official ? cacheMark(ctx()) : ctx() }) });
     }
     return fetch(base + "/chat/completions", { method: "POST", signal, headers: { "Content-Type": "application/json", "Authorization": "Bearer " + apiKey },
-      body: JSON.stringify({ model, max_tokens: 4096, stream: true, stream_options: { include_usage: true }, messages: toOpenAI() }) });
+      body: JSON.stringify({ model, max_tokens: maxTok(), stream: true, stream_options: { include_usage: true }, messages: toOpenAI() }) });
   }
 
   async function sendPrompt() {
@@ -916,10 +981,13 @@
     const files = pending.splice(0); renderPending();
 
     input.value = ""; autoGrow(input);
+    autoHops = 0;
+    return ask(prompt, files);
+  }
+
+  async function ask(prompt, files) {
     $("welcome").style.display = "none";
     addUser(prompt, files);
-    const body = addAI(); body.classList.add("typing");
-    scrollDown();
     if (files.length) {
       const blocks = files.map(f => f.kind === "image" ? { type: "image", source: { type: "base64", media_type: f.media_type, data: f.data } }
         : f.kind === "pdf" ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: f.data } }
@@ -927,10 +995,32 @@
       blocks.push({ type: "text", text: prompt });
       messages.push({ role: "user", content: blocks });
     } else messages.push({ role: "user", content: prompt });
-    setBusy(true);
+    return gen(prompt, files);
+  }
+
+  async function gen(prompt, files, redoRec) {
+    if (proj?.handle) { try { await refreshProj(); } catch (_) {} }
+    const before = messages.length;
+    await gen0(prompt, files, redoRec);
+    const last = messages[messages.length - 1];
+    if (!proj || autoHops >= 3 || messages.length !== before + 1 || last?.role !== "assistant" || typeof last.content !== "string") return;
+    const m = last.content.match(/\[\[\s*cần:\s*([^\]]+)\]\]/i); if (!m) return;
+    const want = m[1].split(",").map(s => s.trim().replace(/^[`'"]|[`'"]$/g, "")).filter(Boolean).slice(0, 5);
+    const keys = [...proj.files.keys()], hits = [], miss = [];
+    for (const w of want) { const k = keys.find(x => x === w || x.endsWith("/" + w)); if (k && !hits.includes(k)) hits.push(k); else if (!k) miss.push(w); }
+    autoHops++;
+    ask(hits.length ? "Đây là các file bác vừa xin: " + hits.join(", ") + "." + (miss.length ? " Không tìm thấy: " + miss.join(", ") + "." : "") : "Không tìm thấy file nào tên: " + miss.join(", ") + ". Xem lại bản đồ nhé.",
+      hits.map(k => ({ name: k, kind: "text", text: proj.files.get(k).text })));
+  }
+
+  async function gen0(prompt, files = [], redoRec) {
+    const apiKey = (localStorage.getItem(S.KEY) || $("apiKeyInput").value).trim();
+    const model = $("modelSelect").value;
+    $("welcome").style.display = "none";
+    const body = addAI(); body.classList.add("typing"); scrollDown(true); setBusy(true);
     abortCtl = new AbortController();
 
-    let text = "", inTok = 0, outTok = 0, failed = false;
+    let text = "", inTok = 0, outTok = 0, failed = false, stopReason = "", cacheRead = 0;
     try {
       const base = (localStorage.getItem(S.BASE) || "https://api.anthropic.com/v1").trim().replace(/\/+$/, "");
       const official = base.includes("api.anthropic.com");
@@ -977,11 +1067,12 @@
             const raw = line.slice(5).trim();
             if (!raw || raw === "[DONE]") continue;
             let ev; try { ev = JSON.parse(raw); } catch (_) { continue; }
-            if (ev.type === "message_start") inTok = ev.message?.usage?.input_tokens || 0;
+            if (ev.type === "message_start") { const u = ev.message?.usage || {}; cacheRead = u.cache_read_input_tokens || 0; inTok = (u.input_tokens || 0) + cacheRead + (u.cache_creation_input_tokens || 0); }
             else if (ev.type === "content_block_delta" && ev.delta?.text) { text += ev.delta.text; body.innerHTML = md(text); scrollDown(); }
-            else if (ev.type === "message_delta") outTok = ev.usage?.output_tokens ?? outTok;
+            else if (ev.type === "message_delta") { outTok = ev.usage?.output_tokens ?? outTok; if (ev.delta?.stop_reason) stopReason = ev.delta.stop_reason; }
             else if (ev.type === "error") throw new Error(ev.error?.message || "Lỗi stream");
             else if (ev.choices) {
+              if (ev.choices[0]?.finish_reason) stopReason = ev.choices[0].finish_reason;
               const d = ev.choices[0]?.delta?.content;
               if (d) { text += d; body.innerHTML = md(text); scrollDown(); }
             }
@@ -1000,7 +1091,12 @@
     body.classList.remove("typing");
     setBusy(false); abortCtl = null;
 
-    if (failed) { messages.pop(); return; }
+    if (failed) {
+      if (!redoRec) messages.pop();
+      lastFail = { prompt, files, rec: redoRec };
+      body.querySelector(".err")?.insertAdjacentHTML("beforeend", ' <button type="button" class="retry" data-retry>Thử lại</button>');
+      return;
+    }
     if (!text) text = "Không có nội dung trả về.";
     body.innerHTML = md(text);
     messages.push({ role: "assistant", content: text });
@@ -1010,11 +1106,20 @@
     localStorage.setItem(S.USED, String(Number(localStorage.getItem(S.USED) || 0) + total));
     updateTokenUI();
     setTimeout(() => refreshQuota(false), 1500);
+    body.dataset.cut = (stopReason === "max_tokens" || stopReason === "length") ? "1" : "";
     addFoot(body, total);
+    if (cacheRead) body.parentElement.querySelector(".msg-foot")?.insertAdjacentHTML("beforeend", `<span title="Token đọc từ cache, rẻ hơn khoảng 90%">⚡ cache ${cacheRead.toLocaleString()}</span>`);
+    postRender();
 
     if (currentUser) {
       try {
-        const rec = { convId, prompt, attachments: files.map(f => f.name), reply: text, model, promptTokens: inTok, candTokens: outTok, totalTokens: total, createdAt: Date.now() };
+        const rec = { convId, prompt, attachments: files.map(f => f.name), fileTexts: files.filter(f => f.kind === "text").map(f => ({ name: f.name, text: f.text.slice(0, 100000) })), reply: text, model, promptTokens: inTok, candTokens: outTok, totalTokens: total, createdAt: Date.now() };
+        if (redoRec) {
+          const up = { reply: text, model, promptTokens: inTok, candTokens: outTok, totalTokens: total };
+          const rr = await fetch(await dbUrl("/" + redoRec.id), { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(up) });
+          if (rr.ok) Object.assign(redoRec, up); else toast("Lưu Firebase thất bại (kiểm tra Rules)");
+          return;
+        }
         const r = await fetch(await dbUrl(""), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rec) });
         if (r.ok) { const j = await r.json(); records.push({ id: j.name, ...rec }); renderConvList(); }
         else toast("Lưu Firebase thất bại (kiểm tra Rules)");
@@ -1023,6 +1128,349 @@
       toast("Chưa đăng nhập — tin nhắn chưa được lưu");
     }
   }
+
+  /* ================= Tính năng mới ================= */
+  let lastFail = null;
+  const maxTok = () => Number(localStorage.getItem("claude_max_tokens_v1")) || 8192;
+  const FILEHELP = ' Khi người dùng muốn TẢI/XUẤT một tệp (báo cáo, bảng tính, slide, csv...; còn code thông thường thì cứ dùng khối code theo ngôn ngữ, chỉ dùng khối tệp khi họ xin tải về), hãy đặt TOÀN BỘ nội dung tệp trong một khối mã có dòng mở dạng ```file:ten-tep.duoi (ví dụ ```file:bao-cao.docx). Web sẽ hiện nút tải xuống. Định dạng: .docx và .pdf viết bằng markdown (# tiêu đề, **đậm**, - gạch đầu dòng, bảng |); .xlsx và .csv viết dạng CSV (ô có dấu phẩy thì bọc trong nháy kép); .pptx viết markdown, các slide cách nhau bằng một dòng ---, dòng # là tiêu đề slide, dòng - là ý chính; các loại khác (.md .txt .json .html .py ...) viết đúng nội dung tệp. Mỗi tệp một khối riêng, tên tệp không dấu, bên ngoài khối chỉ nói ngắn gọn.';
+
+  function ctx() {
+    const n = messages.length;
+    const all = messages.map((m, j) => {
+      if (typeof m.content === "string") return m;
+      const d = n - 1 - j;
+      return { role: m.role, content: m.content.map(b => {
+        if ((b.type === "image" || b.type === "document") && d > 4) return { type: "text", text: "[" + (b.type === "image" ? "Ảnh" : "PDF") + " đã gửi trước đó, được lược bỏ để tiết kiệm token. Cần xem lại thì nhờ cháu gửi lại.]" };
+        if (b.type === "text" && d > 8 && b.text.startsWith("[File: ") && b.text.length > 3000) return { type: "text", text: b.text.slice(0, 3000) + "\n...[lược bớt phần còn lại để tiết kiệm token]\n```" };
+        return b;
+      }) };
+    });
+    const sz = m => typeof m.content === "string" ? m.content.length : m.content.reduce((a, b) => a + (b.text ? b.text.length : 20000), 0);
+    let tot = 0, i = all.length;
+    while (i > 0 && tot + sz(all[i - 1]) <= 120000) { tot += sz(all[i - 1]); i--; }
+    i = Math.min(i, all.length - 1);
+    while (i < all.length - 1 && all[i].role !== "user") i++;
+    return all.slice(i);
+  }
+  function cacheMark(ms) {
+    if (!ms.length) return ms;
+    const last = ms[ms.length - 1];
+    const blocks = typeof last.content === "string" ? [{ type: "text", text: last.content }] : last.content.slice();
+    blocks[blocks.length - 1] = { ...blocks[blocks.length - 1], cache_control: { type: "ephemeral" } };
+    return [...ms.slice(0, -1), { role: last.role, content: blocks }];
+  }
+  const promptOf = m => typeof m.content === "string" ? m.content : (m.content.filter(b => b.type === "text").pop()?.text || "");
+  const wantsFile = () => messages.some(m => m.role === "user" && /tạo file|tạo tệp|excel|xlsx|word|docx|pdf|pptx|powerpoint|slide|csv|bảng tính|xuất|tải về|tải xuống|export|download/i.test(promptOf(m)));
+  async function pdfText(file) {
+    if (!window.pdfjsLib) {
+      await loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+    const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(await readAs(file, "readAsArrayBuffer")) }).promise;
+    const out = []; let chars = 0;
+    for (let p = 1; p <= pdf.numPages; p++) {
+      const c = await (await pdf.getPage(p)).getTextContent();
+      const s = c.items.map(x => x.str).join(" ").replace(/\s+/g, " ").trim();
+      out.push("--- Trang " + p + " ---\n" + s); chars += s.length;
+    }
+    return chars / pdf.numPages >= 300 ? out.join("\n\n") : null;
+  }
+
+  function codeHtml(lang, code) {
+    const m = lang.match(/^file:(.+)$/i);
+    if (m) {
+      const name = m[1].trim().replace(/[\\/:*?"<>|]/g, "_") || "tep.txt";
+      return `<div class="filecard" data-name="${esc(name)}" data-c="${encodeURIComponent(code)}"><span class="fi">${esc(extOf(name).slice(0, 4).toUpperCase() || "FILE")}</span><span class="fn">${esc(name)}</span><span class="fs">${(code.length / 1024).toFixed(1)} KB</span><button type="button" data-dl>Tải xuống</button></div>`;
+    }
+    const l = lang.split(/\s/)[0];
+    return `<pre><div class="codebar"><span>${esc(l)}</span><span>${l.toLowerCase() === "html" ? '<button type="button" data-run>Chạy thử</button>' : ""}<button type="button" data-sv>Tải</button><button type="button" data-cp>Sao chép</button></span></div><code${l ? ` class="language-${esc(l)}"` : ""}>${esc(code)}</code></pre>`;
+  }
+  async function hl(root) {
+    const els = [...root.querySelectorAll("pre code:not(.hljs)")];
+    if (!els.length) return;
+    try {
+      if (!window.hljs) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js");
+      els.forEach(el => { if (!el.classList.contains("hljs")) window.hljs.highlightElement(el); });
+    } catch (_) {}
+  }
+
+  /* --- đọc thêm định dạng --- */
+  const CODE = " Với câu hỏi lập trình: trả lời gọn, chỉ đưa phần code thay đổi kèm vài dòng ngữ cảnh để cháu dán đúng chỗ (đưa cả file chỉ khi cháu xin hoặc file ngắn); luôn ghi ngôn ngữ ở khối code; không comment thừa, không giải thích điều hiển nhiên; thiếu thông tin quan trọng thì hỏi lại một câu thay vì đoán; chỉ đùa ngoài khối code, giữ code sạch.";
+  const CODE_NAMES = ["dockerfile", "makefile", "readme", "license", ".gitignore", ".env.example", ".editorconfig"];
+  const skipPath = n => /(^|\/)(node_modules|\.git|dist|build|\.next|\.nuxt|__pycache__|\.venv|venv|vendor|coverage|target|\.idea|\.vscode)\//.test(n) || /(\.lock|package-lock\.json|pnpm-lock\.yaml|\.min\.(js|css)|\.map)$/i.test(n);
+  const isCode = n => TEXT_EXT.includes(extOf(n)) || CODE_NAMES.includes(n.split("/").pop().toLowerCase());
+  const LANG_EXT = { javascript: "js", js: "js", typescript: "ts", ts: "ts", python: "py", py: "py", bash: "sh", sh: "sh", shell: "sh", html: "html", css: "css", json: "json", yaml: "yml", yml: "yml", markdown: "md", md: "md", csharp: "cs", cs: "cs", cpp: "cpp", c: "c", java: "java", go: "go", rust: "rs", rs: "rs", php: "php", ruby: "rb", sql: "sql", kotlin: "kt", swift: "swift", jsx: "jsx", tsx: "tsx", xml: "xml" };
+  function openRun(code) {
+    const o = document.createElement("div"); o.className = "runbox";
+    o.innerHTML = '<div><header><span>Chạy thử (môi trường cách ly)</span><button type="button" aria-label="Đóng">×</button></header><iframe sandbox="allow-scripts allow-forms allow-modals"></iframe></div>';
+    o.querySelector("iframe").srcdoc = code;
+    o.addEventListener("click", e => { if (e.target === o || e.target.closest("header button")) o.remove(); });
+    document.body.appendChild(o);
+  }
+  let proj = null, autoHops = 0;
+  const SIG = /^\s*(?:(?:export|default|public|private|protected|static|async|final|abstract|pub|override)\s+)*(?:function\*?|class|interface|struct|enum|trait|impl|def|fn|func|type)\s+[\w$]+[^{;=]*/;
+  const ARROW = /^\s*(?:export\s+)?(?:const|let|var)\s+([\w$]+)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[\w$]+)\s*=>/;
+  function sigs(text) {
+    const out = [], imps = new Set(); let m;
+    for (const ln of text.split("\n")) {
+      if ((m = ln.match(/(?:from|require\()\s*['"]([^'"]+)['"]/)) || (m = ln.match(/^\s*import\s+([\w.]+)/))) imps.add(m[1]);
+      if (out.length < 25) { if ((m = ln.match(SIG))) out.push(m[0].trim().slice(0, 90)); else if ((m = ln.match(ARROW))) out.push("const " + m[1] + " = () =>"); }
+    }
+    return { out, imps: [...imps].slice(0, 8) };
+  }
+  function rebuildMap() {
+    const paths = [...proj.files.keys()].sort();
+    const build = withSig => paths.map(p => {
+      const v = proj.files.get(p), n = v.text.split("\n").length;
+      if (!withSig) return `${p} [${n}d]`;
+      const s = sigs(v.text);
+      return `${p} [${n} dòng]` + (s.imps.length ? " ← " + s.imps.join(", ") : "") + (s.out.length ? " :: " + s.out.join(" | ") : "");
+    }).join("\n");
+    let map = build(true);
+    if (map.length > 40000) map = build(false);
+    proj.map = map.length > 40000 ? map.slice(0, 40000) + "\n[...bản đồ bị cắt vì quá lớn]" : map;
+  }
+  const projTok = () => Math.round(proj.map.length / 3.5);
+  function showProj() {
+    $("projBox").hidden = !proj;
+    if (proj) $("projBtn").textContent = `📁 ${proj.name} · ${proj.files.size} file · ~${projTok().toLocaleString()} token`;
+  }
+  async function scanDir(dir, base, old, out) {
+    for await (const [name, h] of dir.entries()) {
+      const p = base + name;
+      if (h.kind === "directory") { if (!skipPath(p + "/")) await scanDir(h, p + "/", old, out); continue; }
+      if (skipPath(p) || !isCode(name) || out.size >= 3000) continue;
+      const f = await h.getFile(); if (f.size > 300000) continue;
+      const o = old.get(p);
+      out.set(p, o && o.mtime === f.lastModified && o.size === f.size ? o : { text: await f.text(), mtime: f.lastModified, size: f.size });
+    }
+  }
+  async function refreshProj() {
+    if (!proj?.handle) return false;
+    const out = new Map(); await scanDir(proj.handle, "", proj.files, out);
+    const changed = !proj.map || out.size !== proj.files.size || [...out].some(([p, v]) => proj.files.get(p) !== v);
+    proj.files = out; if (changed) rebuildMap(); showProj();
+    return changed;
+  }
+  const projPrompt = () => proj ? ' [DỰ ÁN] Cháu đang làm việc với dự án "' + proj.name + '". Dưới đây là BẢN ĐỒ (tên file, số dòng, import, tên hàm/class), KHÔNG phải nội dung file. Cần xem nội dung file nào thì viết đúng một dòng [[cần: đường/dẫn1, đường/dẫn2]] (tối đa 5 file) rồi dừng, web sẽ tự gửi file ngay sau đó. Đừng đoán nội dung file khi chưa xem; code đã có sẵn trong chat thì dùng luôn.\n' + proj.map : "";
+  window.pickProject = async () => {
+    if (window.showDirectoryPicker) {
+      try {
+        const h = await window.showDirectoryPicker({ mode: "read" });
+        toast("Đang vẽ bản đồ…");
+        proj = { name: h.name, handle: h, files: new Map(), map: "" };
+        await refreshProj();
+        toast(`Đã vẽ bản đồ ${proj.files.size} file (~${projTok().toLocaleString()} token), tự cập nhật mỗi lần gửi`);
+        return;
+      } catch (e) { if (e.name === "AbortError") return; }
+    }
+    $("dirInput").click();
+  };
+  $("dirInput").addEventListener("change", async e => {
+    const fs = [...e.target.files]; e.target.value = ""; if (!fs.length) return;
+    const root = fs[0].webkitRelativePath.split("/")[0] || "project", files = new Map();
+    toast("Đang vẽ bản đồ…");
+    for (const f of fs) {
+      const p = f.webkitRelativePath.slice(root.length + 1);
+      if (skipPath(p) || !isCode(f.name) || f.size > 300000 || files.size >= 3000) continue;
+      files.set(p, { text: await readAs(f, "readAsText"), mtime: f.lastModified, size: f.size });
+    }
+    proj = { name: root, handle: null, files, map: "" }; rebuildMap(); showProj();
+    toast(`Đã vẽ bản đồ ${files.size} file (~${projTok().toLocaleString()} token). Trình duyệt này không tự cập nhật, hãy chọn lại thư mục khi code đổi`);
+  });
+  $("projBtn").addEventListener("click", async () => {
+    if (!proj) return;
+    if (!proj.handle) { toast("Chọn lại thư mục để vẽ lại bản đồ"); return; }
+    try { toast((await refreshProj()) ? "Đã vẽ lại bản đồ" : "Không có thay đổi"); } catch (_) { toast("Không đọc được thư mục, hãy chọn lại"); }
+  });
+  $("projX").addEventListener("click", () => { proj = null; showProj(); toast("Đã bỏ dự án"); });
+  async function zipText(z, ext) {
+    const strip = h => h.replace(/<(script|style)[\s\S]*?<\/\1>/gi, "").replace(/<\/(p|div|h\d|li|tr|text:p|text:h|a:p)>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
+    const names = Object.keys(z.files).filter(n => !z.files[n].dir && !n.startsWith("__MACOSX") && !skipPath(n)), out = [];
+    const get = n => z.files[n].async("string");
+    if (ext === "pptx") {
+      const sl = names.filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a, b) => a.match(/\d+/)[0] - b.match(/\d+/)[0]);
+      for (let i = 0; i < sl.length; i++) out.push("# Slide " + (i + 1) + "\n" + strip(await get(sl[i])));
+    } else if (["odt", "odp", "ods"].includes(ext)) out.push(strip(await get("content.xml")));
+    else if (ext === "epub") for (const n of names.filter(n => /\.(x?html?)$/i.test(n))) out.push(strip(await get(n)));
+    else {
+      let skipped = 0, tot = 0;
+      for (const n of names.slice(0, 500)) {
+        if (!isCode(n)) { skipped++; continue; }
+        const s = await get(n);
+        if (tot + s.length > 300000) { out.push("[Dừng vì quá dài, bỏ qua từ " + n + "]"); break; }
+        tot += s.length; out.push("### " + n + "\n" + s);
+      }
+      if (skipped) out.push("[Bỏ qua " + skipped + " tệp không phải văn bản/code]");
+    }
+    return out.join("\n\n");
+  }
+  function rtfText(s) {
+    return s.replace(/\\par[d]?/g, "\n").replace(/\\'([0-9a-f]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\u(-?\d+)\??/g, (_, n) => String.fromCharCode(n < 0 ? +n + 65536 : +n)).replace(/\{\\\*[^}]*\}/g, "").replace(/\\[a-z]+-?\d* ?/gi, "").replace(/[{}]/g, "").trim();
+  }
+
+  async function rarText(data) {
+    let lib;
+    try { lib = await import("https://cdn.jsdelivr.net/npm/node-unrar-js@2.0.2/+esm"); }
+    catch (_) { throw new Error("Không tải được thư viện đọc RAR (kiểm tra mạng)"); }
+    const wasmBinary = await (await fetch("https://cdn.jsdelivr.net/npm/node-unrar-js@2.0.2/esm/js/unrar.wasm")).arrayBuffer();
+    let ex;
+    try { ex = await lib.createExtractorFromData({ data, wasmBinary }); }
+    catch (e) { throw new Error("RAR lỗi hoặc có mật khẩu: " + (e.message || e)); }
+    const out = [], dec = new TextDecoder(); let n = 0;
+    for (const f of ex.extract().files) {
+      if (f.fileHeader.flags.directory || skipPath(f.fileHeader.name)) continue;
+      if (++n > 200) break;
+      const nm = f.fileHeader.name;
+      out.push("### " + nm + "\n" + (TEXT_EXT.includes(extOf(nm)) && f.extraction ? dec.decode(f.extraction) : "(bỏ qua, không phải văn bản)"));
+    }
+    return out.join("\n\n") || "(RAR trống)";
+  }
+
+  /* --- xuất tệp --- */
+  function saveBlob(name, blob) {
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  const MIME = { html: "text/html", json: "application/json", svg: "image/svg+xml", csv: "text/csv", xml: "application/xml" };
+  const t2c = s => s.split("\n").filter(l => /^\s*\|/.test(l) && !/^[\s|:-]+$/.test(l)).map(l => l.trim().replace(/^\||\|$/g, "").split("|").map(c => '"' + c.trim().replace(/"/g, '""') + '"').join(",")).join("\n");
+  function runs(s, D) {
+    const out = [];
+    s.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/).forEach(p => {
+      if (!p) return; let m;
+      if ((m = p.match(/^\*\*(.+)\*\*$/))) out.push(new D.TextRun({ text: m[1], bold: true }));
+      else if ((m = p.match(/^`(.+)`$/))) out.push(new D.TextRun({ text: m[1], font: "Consolas" }));
+      else if ((m = p.match(/^\*(.+)\*$/))) out.push(new D.TextRun({ text: m[1], italics: true }));
+      else out.push(new D.TextRun(p));
+    });
+    return out;
+  }
+  async function toDocx(content) {
+    if (!window.docx) await loadScript("https://cdn.jsdelivr.net/npm/docx@7.8.2/build/index.js");
+    const D = window.docx, kids = []; let code = false, tbl = [];
+    const flushT = () => {
+      if (!tbl.length) return;
+      const rows = tbl.filter(r => !(/^[\s|:-]+$/.test(r) && r.includes("-"))).map(r => r.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim())); tbl = [];
+      kids.push(new D.Table({ width: { size: 100, type: D.WidthType.PERCENTAGE }, rows: rows.map((r, ri) => new D.TableRow({ children: r.map(c => new D.TableCell({ children: [new D.Paragraph({ children: runs(ri === 0 && !c.includes("*") ? "**" + c + "**" : c, D) })] })) })) }));
+      kids.push(new D.Paragraph(""));
+    };
+    for (const ln of content.split("\n")) {
+      let m;
+      if (/^\s*```/.test(ln)) { code = !code; continue; }
+      if (code) { kids.push(new D.Paragraph({ children: [new D.TextRun({ text: ln, font: "Consolas", size: 20 })] })); continue; }
+      if (/^\s*\|.*\|\s*$/.test(ln)) { tbl.push(ln); continue; } flushT();
+      if ((m = ln.match(/^(#{1,6})\s+(.*)$/))) kids.push(new D.Paragraph({ heading: D.HeadingLevel["HEADING_" + m[1].length], children: runs(m[2], D) }));
+      else if ((m = ln.match(/^\s*[-*]\s+(.*)$/))) kids.push(new D.Paragraph({ bullet: { level: 0 }, children: runs(m[1], D) }));
+      else if ((m = ln.match(/^\s*(\d+)[.)]\s+(.*)$/))) kids.push(new D.Paragraph({ children: runs(m[1] + ". " + m[2], D) }));
+      else if (ln.trim() && !/^\s*([-*_])\1{2,}\s*$/.test(ln)) kids.push(new D.Paragraph({ spacing: { after: 120 }, children: runs(ln, D) }));
+    }
+    flushT();
+    return D.Packer.toBlob(new D.Document({ sections: [{ children: kids }] }));
+  }
+  async function toPptx(content, name) {
+    if (!window.PptxGenJS) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/pptxgenjs/3.12.0/pptxgen.bundle.js");
+    const p = new window.PptxGenJS(); p.layout = "LAYOUT_WIDE";
+    content.split(/\n\s*---+\s*\n/).forEach(sec => {
+      const ls = sec.split("\n").map(l => l.trim()).filter(Boolean); if (!ls.length) return;
+      const s = p.addSlide(), t = ls.find(l => l.startsWith("#")), body = ls.filter(l => l !== t);
+      s.addText((t || "").replace(/^#+\s*/, ""), { x: .6, y: .4, w: 12, h: 1, fontSize: 30, bold: true, color: "1F1E1D" });
+      if (body.length) s.addText(body.map(l => ({ text: l.replace(/^[-*]\s+/, "").replace(/\*\*/g, ""), options: { bullet: /^[-*]\s/.test(l), breakLine: true } })), { x: .6, y: 1.6, w: 12, h: 5, fontSize: 20, valign: "top" });
+    });
+    await p.writeFile({ fileName: name });
+  }
+  async function downloadFile(name, content) {
+    const ext = extOf(name);
+    if (ext === "pdf") {
+      const w = window.open("", "_blank"); if (!w) { toast("Trình duyệt chặn cửa sổ in, hãy cho phép popup"); return; }
+      w.document.write("<!doctype html><meta charset=utf-8><title>" + esc(name) + "</title><style>body{font:14px/1.6 Georgia,serif;max-width:780px;margin:24px auto;padding:0 16px}table{border-collapse:collapse}td,th{border:1px solid #999;padding:4px 8px}pre{background:#f3f1ea;padding:8px;white-space:pre-wrap}</style>" + md(content));
+      w.document.close(); setTimeout(() => w.print(), 400); toast("Chọn “Lưu dưới dạng PDF” trong hộp thoại in"); return;
+    }
+    if (ext === "xlsx" || ext === "xls") {
+      if (!window.XLSX) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");
+      const c = /^\s*\|/.test(content) ? t2c(content) : content;
+      const wb = window.XLSX.read(c, { type: "string" });
+      saveBlob(name.replace(/\.xls$/i, ".xlsx"), new Blob([window.XLSX.write(wb, { type: "array", bookType: "xlsx" })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })); return;
+    }
+    if (ext === "docx") {
+      try { saveBlob(name, await toDocx(content)); }
+      catch (e) { toast("Không tạo được .docx, tải bản .doc thay thế"); saveBlob(name.replace(/\.docx$/i, ".doc"), new Blob(["\ufeff<html xmlns:w='urn:schemas-microsoft-com:office:word'><head><meta charset='utf-8'></head><body>" + md(content) + "</body></html>"], { type: "application/msword" })); }
+      return;
+    }
+    if (ext === "pptx") { await toPptx(content, name); return; }
+    const c = ext === "csv" ? "\ufeff" + (/^\s*\|/.test(content) ? t2c(content) : content) : content;
+    saveBlob(name, new Blob([c], { type: (MIME[ext] || "text/plain") + ";charset=utf-8" }));
+  }
+  window.exportChat = async kind => {
+    if (!kind) return;
+    if (!messages.length) { toast("Chưa có gì để xuất"); return; }
+    const txt = m => typeof m.content === "string" ? m.content : m.content.map(b => b.type === "text" ? b.text.replace(/^\[File: ([^\]\n]+)\][\s\S]*$/, "[Đính kèm: $1]") : "[Đính kèm: " + b.type + "]").join("\n\n");
+    const base = "bac-giap-" + new Date().toISOString().slice(0, 10);
+    const text = kind === "json" ? JSON.stringify(messages.map(m => ({ role: m.role, content: txt(m) })), null, 2)
+      : messages.map(m => (m.role === "user" ? "## Cháu\n\n" : "## Bác Giáp\n\n") + txt(m)).join("\n\n");
+    try { await downloadFile(base + "." + kind, text); } catch (e) { toast("Không xuất được: " + e.message); }
+  };
+
+  /* --- sửa / tạo lại / tiếp tục / thử lại --- */
+  function lastUserText() {
+    const m = [...messages].reverse().find(x => x.role === "user"); if (!m) return "";
+    return typeof m.content === "string" ? m.content : (m.content.filter(b => b.type === "text").pop()?.text || "");
+  }
+  const lastRec = () => [...records].reverse().find(r => r.convId === convId);
+  function postRender() {
+    const th = $("thread");
+    th.querySelectorAll(".msg-act").forEach(e => e.remove());
+    if (!busy && messages.length && messages[messages.length - 1].role === "assistant") {
+      const us = th.querySelectorAll(".msg.user"), ais = th.querySelectorAll(".msg.ai");
+      const lu = us[us.length - 1], la = ais[ais.length - 1], foot = la?.querySelector(".msg-foot");
+      lu?.querySelector(".bubble")?.insertAdjacentHTML("beforebegin", '<button type="button" class="msg-act edit" data-edit>Sửa</button>');
+      foot?.insertAdjacentHTML("beforeend", '<button type="button" class="msg-act" data-regen>Tạo lại</button>' + (la.querySelector(".body").dataset.cut ? '<button type="button" class="msg-act" data-cont>Tiếp tục</button>' : ""));
+    }
+    hl(th);
+  }
+  function regen() {
+    if (busy || messages.length < 2 || messages[messages.length - 1].role !== "assistant") return;
+    const rec = lastRec(), prompt = lastUserText();
+    messages.pop(); $("thread").querySelector(".msg.ai:last-child")?.remove();
+    gen(prompt, [], rec);
+  }
+  async function editLast() {
+    if (busy || messages.length < 2) return;
+    const text = lastUserText(), rec = lastRec(), th = $("thread");
+    messages.splice(-2, 2); th.lastElementChild?.remove(); th.lastElementChild?.remove();
+    if (rec && currentUser) {
+      try {
+        const r = await fetch(await dbUrl("/" + rec.id), { method: "DELETE" });
+        if (r.ok) records.splice(records.indexOf(rec), 1); else toast("Không xoá được bản ghi cũ (kiểm tra Rules)");
+      } catch (_) { toast("Lỗi mạng khi sửa"); }
+      renderConvList();
+    }
+    if (!messages.length) $("welcome").style.display = "";
+    const inp = $("promptInput"); inp.value = text; autoGrow(inp); inp.focus(); postRender();
+  }
+  $("thread").addEventListener("click", async e => {
+    const t = e.target;
+    const cp = t.closest("[data-cp]");
+    if (cp) { navigator.clipboard.writeText(cp.closest("pre").querySelector("code").innerText).then(() => toast("Đã sao chép")); return; }
+    const dl = t.closest("[data-dl]");
+    if (dl) { const c = dl.closest(".filecard"); try { await downloadFile(c.dataset.name, decodeURIComponent(c.dataset.c)); } catch (err) { toast("Không tạo được tệp: " + err.message); } return; }
+    const sv = t.closest("[data-sv]");
+    if (sv) { const pre = sv.closest("pre"), ex = LANG_EXT[pre.querySelector(".codebar span").textContent.toLowerCase()] || "txt"; saveBlob("code." + ex, new Blob([pre.querySelector("code").innerText], { type: "text/plain;charset=utf-8" })); return; }
+    const run = t.closest("[data-run]");
+    if (run) { openRun(run.closest("pre").querySelector("code").innerText); return; }
+    if (t.closest("[data-regen]")) return regen();
+    if (t.closest("[data-edit]")) return editLast();
+    if (t.closest("[data-cont]")) { if (!busy) { await ask("Viết tiếp đúng chỗ đang dở, đừng lặp lại phần đã viết.", []); } return; }
+    if (t.closest("[data-retry]")) {
+      const f = lastFail; if (!f || busy) return;
+      const th = $("thread");
+      if (f.rec) { th.lastElementChild?.remove(); gen(f.prompt, f.files, f.rec); }
+      else { th.lastElementChild?.remove(); th.lastElementChild?.remove(); ask(f.prompt, f.files); }
+    }
+  });
+  $("lenSelect").value = String(maxTok());
+  $("convSearch").addEventListener("input", renderConvList);
+  $("chat").addEventListener("scroll", () => { const c = $("chat"); $("toBottom").classList.toggle("show", c.scrollHeight - c.scrollTop - c.clientHeight > 240); });
+  $("toBottom").addEventListener("click", () => scrollDown(true));
 
   onAuthStateChanged(auth, user => {
     currentUser = user;
