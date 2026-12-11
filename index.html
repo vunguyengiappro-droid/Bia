@@ -54,7 +54,11 @@
   .conv .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
   .conv .x { opacity: 0; border: none; background: none; color: var(--muted); padding: 2px 6px; border-radius: 6px; font-size: 15px; }
   .conv:hover .x, .conv.active .x { opacity: 1; }
-  .conv .x:hover { color: var(--danger); }
+  .conv .x:hover { color: var(--text); background: rgba(127,127,120,.2); }
+  .conv .x.del:hover { color: var(--danger); }
+  .conv .x { display: grid; place-items: center; }
+  .conv input.rename { flex: 1; min-width: 0; font: inherit; font-size: 14px; padding: 3px 6px; border: 1px solid var(--accent); border-radius: 6px; background: var(--surface); color: var(--text); outline: none; }
+  @media (hover: none) { .conv .x { opacity: .75; } }
   .empty-note { padding: 12px; color: var(--muted); font-size: 13.5px; }
   .side-foot { border-top: 1px solid var(--border); padding: 10px 12px; }
   .meter { font-size: 12.5px; color: var(--muted); margin-bottom: 8px; }
@@ -72,7 +76,7 @@
   .topbar { display: flex; align-items: center; gap: 10px; padding: 10px 16px; }
   .menu-btn { display: grid; place-items: center; border: none; background: none; width: 36px; height: 36px; border-radius: 9px; color: var(--muted); transition: background .15s, color .15s; }
   .menu-btn:hover { background: rgba(127,127,120,.16); color: var(--text); }
-  .model-pick { margin-left: auto; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 10px; padding: 7px 10px; font: inherit; font-size: 13.5px; }
+  .model-pick { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 10px; padding: 7px 10px; font: inherit; font-size: 13.5px; }
   .chat { flex: 1; overflow-y: auto; padding: 8px 16px 24px; }
   .thread { max-width: 760px; margin: 0 auto; }
   .welcome { max-width: 760px; margin: 14vh auto 0; text-align: center; }
@@ -127,6 +131,23 @@
   .chat::-webkit-scrollbar, .conv-list::-webkit-scrollbar { width: 8px; }
   .chat::-webkit-scrollbar-thumb, .conv-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
   @media (prefers-reduced-motion: reduce) { .msg, .overlay.open .modal { animation: none; } .sidebar, .backdrop { transition: none !important; } }
+
+  /* File đính kèm */
+  .attachments { max-width: 760px; margin: 0 auto 8px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .attachments:empty { display: none; }
+  .chip { display: flex; align-items: center; gap: 8px; max-width: 220px; padding: 5px 8px 5px 6px; border: 1px solid var(--border); background: var(--surface); border-radius: 10px; font-size: 12.5px; animation: rise .2s ease; }
+  .chip img { width: 30px; height: 30px; object-fit: cover; border-radius: 6px; }
+  .chip .ic { width: 30px; height: 30px; border-radius: 6px; background: var(--sidebar); display: grid; place-items: center; font-size: 10px; font-weight: 600; color: var(--accent); flex-shrink: 0; }
+  .chip .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip button { border: none; background: none; color: var(--muted); padding: 0 2px; font-size: 14px; }
+  .chip button:hover { color: var(--danger); }
+  .clip { width: 34px; height: 34px; border-radius: 9px; border: none; background: none; color: var(--muted); display: grid; place-items: center; flex-shrink: 0; transition: background .15s, color .15s; }
+  .clip:hover { background: rgba(127,127,120,.16); color: var(--text); }
+  .bubble .files { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .bubble .files img { max-width: 160px; max-height: 140px; border-radius: 10px; display: block; }
+  .bubble .files .chip { background: var(--surface); }
+  .dropzone { position: fixed; inset: 12px; z-index: 70; border: 2px dashed var(--accent); border-radius: 18px; background: rgba(250,249,245,.85); display: none; align-items: center; justify-content: center; font-family: var(--serif); font-size: 22px; color: var(--accent); pointer-events: none; }
+  .dropzone.show { display: flex; }
 
   /* Modal */
   .overlay { position: fixed; inset: 0; background: rgba(20,20,19,.45); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
@@ -193,7 +214,7 @@
   <main class="main">
     <div class="topbar">
       <button class="menu-btn" onclick="toggleSidebar()" aria-label="Mở/đóng thanh bên"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
-      <select class="model-pick" id="modelSelect" onchange="onModelChange()" aria-label="Model">
+      <select class="model-pick" id="modelSelect" style="margin-left:auto" onchange="onModelChange()" aria-label="Model">
         <option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
         <option value="claude-opus-5-5">Claude Opus 5.5</option>
         <option value="claude-haiku-5-5">Claude Haiku 5.5</option>
@@ -210,13 +231,18 @@
     </div>
 
     <div class="composer-wrap">
+      <div class="attachments" id="attachments"></div>
       <div class="composer">
-        <textarea id="promptInput" rows="1" placeholder="Nhắn cho Bác Giáp..." oninput="autoGrow(this)" onkeydown="onKey(event)"></textarea>
+        <button class="clip" type="button" onclick="$('fileInput').click()" aria-label="Đính kèm file" title="Đính kèm file">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 01-7.8-7.8l8.6-8.6a3.7 3.7 0 015.2 5.2l-8.6 8.6a1.8 1.8 0 01-2.6-2.6l7.9-7.9"/></svg>
+        </button>
+        <input type="file" id="fileInput" multiple hidden />
+        <textarea id="promptInput" rows="1" placeholder="Nhắn cho Bác Giáp hoặc đính kèm file..." oninput="autoGrow(this)" onkeydown="onKey(event)"></textarea>
         <button class="send" id="sendBtn" onclick="onSendClick()" aria-label="Gửi">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
         </button>
       </div>
-      <div class="hint">Enter để gửi · Shift+Enter xuống dòng</div>
+      <div class="hint">Enter để gửi · Shift+Enter xuống dòng · Kéo thả, dán hoặc bấm kẹp giấy để gửi ảnh, PDF, Word, Excel, code…</div>
     </div>
   </main>
 </div>
@@ -259,11 +285,12 @@
     </div>
   </div>
 </div>
+<div class="dropzone" id="dropzone">Thả file vào đây cho bác xem</div>
 <div class="toast" id="toast"></div>
 
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import { getAuth, setPersistence, browserLocalPersistence, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyDy1HmDb_X5UwwsIwS8HYPhiX31BZ3fnw8",
@@ -277,12 +304,14 @@
   };
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
+  setPersistence(auth, browserLocalPersistence).catch(() => {});
 
   const S = {
-    KEY: "claude_api_key_v1", MODEL: "claude_model_v1", EMAIL: "firebase_saved_email_v1",
+    KEY: "claude_api_key_v1", MODEL: "claude_model_v1", EMAIL: "firebase_saved_email_v1", STYLE: "bacgiap_style_v1",
     BUDGET: "claude_token_budget_v1", USED: "claude_token_used_v1", LAST: "claude_token_last_v1", THEME: "ui_theme_v1"
   };
   const $ = id => document.getElementById(id);
+  window.$ = $;
   const AI_LOGO = '<svg class="logo" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 6.1L20 6l-3.2 5.4L22 14l-6.3.6L17 21l-5-3.8L7 21l1.3-6.4L2 14l5.2-2.6L4 6l6.1 2.1z"/></svg>';
 
   let currentUser = null;
@@ -367,6 +396,13 @@
     if (e.key === "Escape") { closeSettings(); closeSidebar(); }
   });
   $("chat").addEventListener("click", () => { if (isMobile()) closeSidebar(); });
+  const BASE = "Bạn tên là Bác Giáp, trợ lý AI cá nhân của người dùng. Luôn xưng là \"bác\" và gọi người dùng là \"cháu\" (trừ khi người dùng yêu cầu cách xưng hô khác). Trả lời bằng tiếng Việt trừ khi người dùng dùng ngôn ngữ khác. Nội dung kiến thức luôn phải chính xác, không bịa.";
+  const STYLES = {
+    bua: " Phong cách: hài hước siêu bựa, lầy lội kiểu bác già vui tính. Chêm câu đùa, chơi chữ, ví von trời ơi đất hỡi, cường điệu hài hước, thỉnh thoảng tự khen mình quá lố hoặc than thở phi lý cho vui. Đùa nhẹ nhàng, không xúc phạm hay công kích ai. Dù bựa đến đâu, phần giải đáp vẫn phải đúng và đầy đủ, đùa xen kẽ chứ không thay thế câu trả lời.",
+    than: " Phong cách: ấm áp, gần gũi, dễ hiểu như bác lớn tuổi hiền hậu, thỉnh thoảng đùa nhẹ.",
+    nghiem: " Phong cách: nghiêm túc, ngắn gọn, đi thẳng vào vấn đề, vẫn xưng bác gọi cháu."
+  };
+  const systemPrompt = () => BASE + STYLES.bua;
   window.onModelChange = () => localStorage.setItem(S.MODEL, $("modelSelect").value);
   window.saveSettings = () => {
     const budget = Math.max(1000, Number($("tokenBudgetInput").value || 100000));
@@ -433,14 +469,45 @@
     if (!gs.length) { list.innerHTML = '<div class="empty-note">Chưa có cuộc trò chuyện nào.</div>'; return; }
     list.innerHTML = gs.map(g => `
       <div class="conv ${g.key === convId ? "active" : ""}" data-k="${esc(g.key)}">
-        <span class="t">${esc((g.items[0].prompt || "Không tiêu đề").slice(0, 60))}</span>
-        <button class="x" data-del="${esc(g.key)}" aria-label="Xóa" title="Xóa">✕</button>
+        <span class="t" title="Bấm đúp để đổi tên">${esc(convTitle(g))}</span>
+        <button class="x" data-ren="${esc(g.key)}" aria-label="Đổi tên" title="Đổi tên">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>
+        </button>
+        <button class="x del" data-del="${esc(g.key)}" aria-label="Xóa cuộc trò chuyện" title="Xóa">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>
+        </button>
       </div>`).join("");
-    list.querySelectorAll(".conv").forEach(el => el.addEventListener("click", e => {
-      if (e.target.dataset.del) return;
-      openConv(el.dataset.k);
-    }));
+    list.querySelectorAll(".conv").forEach(el => {
+      el.addEventListener("click", e => { if (e.target.closest("button, input")) return; openConv(el.dataset.k); });
+      el.querySelector(".t").addEventListener("dblclick", () => startRename(el.dataset.k, el));
+    });
+    list.querySelectorAll("[data-ren]").forEach(b => b.addEventListener("click", () => startRename(b.dataset.ren, b)));
     list.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => deleteConv(b.dataset.del)));
+  }
+  const convTitle = g => (g.items.find(r => r.title)?.title || g.items[0].prompt || "Không tiêu đề").slice(0, 80);
+  function startRename(key, el) {
+    const g = groups().find(x => x.key === key);
+    if (!g || !currentUser) return;
+    const cur = convTitle(g);
+    const span = el.closest(".conv").querySelector(".t");
+    if (!span) return;
+    const inp = document.createElement("input");
+    inp.className = "rename"; inp.value = cur; inp.maxLength = 80;
+    span.replaceWith(inp); inp.focus(); inp.select();
+    let done = false;
+    const finish = async save => {
+      if (done) return; done = true;
+      const v = inp.value.trim();
+      if (save && v && v !== cur) {
+        try {
+          const res = await fetch(await dbUrl("/" + g.items[0].id), { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: v }) });
+          if (res.ok) g.items[0].title = v; else toast("Không đổi được tên (kiểm tra Rules)");
+        } catch (_) { toast("Lỗi mạng khi đổi tên"); }
+      }
+      renderConvList();
+    };
+    inp.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); finish(true); } else if (e.key === "Escape") finish(false); });
+    inp.addEventListener("blur", () => finish(true));
   }
   function openConv(key) {
     if (busy) return;
@@ -450,8 +517,9 @@
     messages = [];
     $("thread").innerHTML = "";
     for (const r of g.items) {
-      messages.push({ role: "user", content: r.prompt }, { role: "assistant", content: r.reply });
-      addUser(r.prompt);
+      const att = (r.attachments || []).map(n => ({ name: n }));
+      messages.push({ role: "user", content: r.prompt + (att.length ? `\n[Đã đính kèm trước đó: ${att.map(a => a.name).join(", ")}]` : "") }, { role: "assistant", content: r.reply });
+      addUser(r.prompt, att);
       const b = addAI(); b.innerHTML = md(r.reply); addFoot(b, r.totalTokens);
     }
     $("welcome").style.display = "none";
@@ -480,9 +548,14 @@
 
   /* ---------- Giao diện chat ---------- */
   function scrollDown() { const c = $("chat"); c.scrollTop = c.scrollHeight; }
-  function addUser(text) {
+  function fileChipHtml(f) {
+    if (f.preview) return `<img src="${f.preview}" alt="${esc(f.name)}" />`;
+    return `<div class="chip"><div class="ic">${esc(extOf(f.name).slice(0,4).toUpperCase() || "FILE")}</div><span class="nm">${esc(f.name)}</span></div>`;
+  }
+  function addUser(text, files) {
     const d = document.createElement("div"); d.className = "msg user";
-    d.innerHTML = `<div class="bubble">${esc(text)}</div>`;
+    const fh = files && files.length ? `<div class="files">${files.map(fileChipHtml).join("")}</div>` : "";
+    d.innerHTML = `<div class="bubble">${fh}${esc(text)}</div>`;
     $("thread").appendChild(d);
   }
   function addAI() {
@@ -520,21 +593,96 @@
       : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
   }
 
+  /* ---------- Đính kèm file ---------- */
+  let pending = [];
+  const TEXT_EXT = "txt md markdown csv tsv json xml html htm css js mjs ts jsx tsx py java c h cpp cs go rs php rb sql yaml yml log ini sh bat tex srt vtt".split(" ");
+  const extOf = n => (n.split(".").pop() || "").toLowerCase();
+  const loadScript = url => new Promise((ok, no) => { const el = document.createElement("script"); el.src = url; el.onload = ok; el.onerror = () => no(new Error("Không tải được thư viện đọc file")); document.head.appendChild(el); });
+  const readAs = (file, how) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r[how](file); });
+  const b64 = async file => (await readAs(file, "readAsDataURL")).split(",")[1];
+
+  async function shrinkImage(file) {
+    const url = await readAs(file, "readAsDataURL");
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+    const k = Math.min(1, 1800 / Math.max(img.width, img.height));
+    const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    const out = c.toDataURL("image/jpeg", 0.85);
+    return { media_type: "image/jpeg", data: out.split(",")[1], preview: out };
+  }
+
+  async function processFile(file, item) {
+    const ext = extOf(file.name);
+    if (file.type.startsWith("image/")) {
+      item.kind = "image";
+      if (file.size > 3.5 * 1024 * 1024 || !/^image\/(jpeg|png|gif|webp)$/.test(file.type)) Object.assign(item, await shrinkImage(file));
+      else { item.media_type = file.type; item.data = await b64(file); item.preview = "data:" + file.type + ";base64," + item.data; }
+    } else if (ext === "pdf" || file.type === "application/pdf") {
+      if (file.size > 25 * 1024 * 1024) throw new Error("PDF lớn hơn 25MB");
+      item.kind = "pdf"; item.data = await b64(file);
+    } else if (ext === "docx") {
+      if (!window.mammoth) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js");
+      item.kind = "text"; item.text = (await window.mammoth.extractRawText({ arrayBuffer: await readAs(file, "readAsArrayBuffer") })).value;
+    } else if (ext === "xlsx" || ext === "xls") {
+      if (!window.XLSX) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");
+      const wb = window.XLSX.read(await readAs(file, "readAsArrayBuffer"), { type: "array" });
+      item.kind = "text"; item.text = wb.SheetNames.map(n => `# Sheet: ${n}\n` + window.XLSX.utils.sheet_to_csv(wb.Sheets[n])).join("\n\n");
+    } else if (TEXT_EXT.includes(ext) || file.type.startsWith("text/")) {
+      item.kind = "text"; item.text = await readAs(file, "readAsText");
+    } else throw new Error("Chưa hỗ trợ định dạng ." + (ext || "?"));
+    if (item.kind === "text" && item.text.length > 400000) item.text = item.text.slice(0, 400000) + "\n...[đã cắt bớt vì quá dài]";
+  }
+
+  function renderPending() {
+    const box = $("attachments");
+    box.innerHTML = pending.map((f, i) => `<div class="chip">${f.preview ? `<img src="${f.preview}" alt="">` : `<div class="ic">${f.loading ? "…" : esc(extOf(f.name).slice(0,4).toUpperCase() || "FILE")}</div>`}<span class="nm">${esc(f.name)}</span><button type="button" data-rm="${i}" aria-label="Bỏ file">✕</button></div>`).join("");
+    box.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { pending.splice(Number(b.dataset.rm), 1); renderPending(); });
+  }
+  async function addFiles(list) {
+    for (const file of [...list]) {
+      if (pending.length >= 10) { toast("Tối đa 10 file mỗi tin nhắn"); break; }
+      const item = { name: file.name || "dán-từ-clipboard." + (file.type.split("/")[1] || "png"), loading: true };
+      pending.push(item); renderPending();
+      try { await processFile(file, item); item.loading = false; }
+      catch (err) { pending.splice(pending.indexOf(item), 1); toast(`${file.name}: ${err.message}`); }
+      renderPending();
+    }
+  }
+  $("fileInput").addEventListener("change", e => { addFiles(e.target.files); e.target.value = ""; });
+  $("promptInput").addEventListener("paste", e => {
+    const fs = [...(e.clipboardData?.files || [])];
+    if (fs.length) { e.preventDefault(); addFiles(fs); }
+  });
+  let dragDepth = 0;
+  addEventListener("dragenter", e => { if (e.dataTransfer?.types?.includes("Files")) { dragDepth++; $("dropzone").classList.add("show"); } });
+  addEventListener("dragleave", () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) $("dropzone").classList.remove("show"); });
+  addEventListener("dragover", e => e.preventDefault());
+  addEventListener("drop", e => { e.preventDefault(); dragDepth = 0; $("dropzone").classList.remove("show"); if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files); });
+
   /* ---------- Gọi Claude (streaming) ---------- */
   async function sendPrompt() {
     const apiKey = (localStorage.getItem(S.KEY) || $("apiKeyInput").value).trim();
     const model = $("modelSelect").value;
     const input = $("promptInput");
-    const prompt = input.value.trim();
+    let prompt = input.value.trim();
     if (!apiKey) { openSettings(); toast("Nhập Claude API key trước"); return; }
-    if (!prompt) return;
+    if (!prompt && !pending.length) return;
+    if (pending.some(f => f.loading)) { toast("Đang đọc file, đợi chút nhé"); return; }
+    if (!prompt) prompt = "Bác xem giúp cháu file này nhé.";
+    const files = pending.splice(0); renderPending();
 
     input.value = ""; autoGrow(input);
     $("welcome").style.display = "none";
-    addUser(prompt);
+    addUser(prompt, files);
     const body = addAI(); body.classList.add("typing");
     scrollDown();
-    messages.push({ role: "user", content: prompt });
+    if (files.length) {
+      const blocks = files.map(f => f.kind === "image" ? { type: "image", source: { type: "base64", media_type: f.media_type, data: f.data } }
+        : f.kind === "pdf" ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: f.data } }
+        : { type: "text", text: `[File: ${f.name}]\n\`\`\`\n${f.text}\n\`\`\`` });
+      blocks.push({ type: "text", text: prompt });
+      messages.push({ role: "user", content: blocks });
+    } else messages.push({ role: "user", content: prompt });
     setBusy(true);
     abortCtl = new AbortController();
 
@@ -549,7 +697,7 @@
           "anthropic-version": "2023-06-01",
           "anthropic-dangerous-direct-browser-access": "true"
         },
-        body: JSON.stringify({ model, max_tokens: 4096, stream: true, system: "Bạn tên là Bác Giáp, trợ lý AI cá nhân của người dùng. Trả lời bằng tiếng Việt, thân thiện, rõ ràng, trừ khi người dùng dùng ngôn ngữ khác.", messages })
+        body: JSON.stringify({ model, max_tokens: 4096, stream: true, system: systemPrompt(), messages })
       });
       if (!res.ok) {
         let msg = res.status;
@@ -599,7 +747,7 @@
 
     if (currentUser) {
       try {
-        const rec = { convId, prompt, reply: text, model, promptTokens: inTok, candTokens: outTok, totalTokens: total, createdAt: Date.now() };
+        const rec = { convId, prompt, attachments: files.map(f => f.name), reply: text, model, promptTokens: inTok, candTokens: outTok, totalTokens: total, createdAt: Date.now() };
         const r = await fetch(await dbUrl(""), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rec) });
         if (r.ok) { const j = await r.json(); records.push({ id: j.name, ...rec }); renderConvList(); }
         else toast("Lưu Firebase thất bại (kiểm tra Rules)");
@@ -624,7 +772,20 @@
     }
   });
 
+  // Tự lưu mọi thay đổi, không cần bấm nút
+  $("apiKeyInput").addEventListener("input", () => localStorage.setItem(S.KEY, $("apiKeyInput").value.trim()));
+  $("tokenBudgetInput").addEventListener("change", () => {
+    localStorage.setItem(S.BUDGET, String(Math.max(1000, Number($("tokenBudgetInput").value || 100000))));
+    updateTokenUI();
+  });
+  $("emailInput").addEventListener("change", () => {
+    if ($("rememberEmail").checked) localStorage.setItem(S.EMAIL, $("emailInput").value.trim());
+  });
+  $("passwordInput").addEventListener("keydown", e => { if (e.key === "Enter") loginUser(); });
+
   initFromStorage();
+  // Lần đầu chưa có API key hoặc chưa đăng nhập thì tự mở cài đặt
+  setTimeout(() => { if (!localStorage.getItem(S.KEY) && !auth.currentUser) openSettings(); }, 600);
 </script>
 </body>
 </html>
