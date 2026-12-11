@@ -3,6 +3,10 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="Bác Giáp" />
 <title>Bác Giáp</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -312,7 +316,7 @@
     <button type="button" id="toBottom" class="to-bottom" aria-label="Cuộn xuống cuối"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button>
 <div class="composer-wrap">
       <div class="attachments" id="attachments"></div>
-      <div class="tools"><button type="button" class="tgl" id="webBtn" title="Tự động: bác tự quyết khi nào cần tra cứu web và nêu nguồn (cần API kiểu Anthropic). Bấm để tắt.">Tìm web</button><button type="button" class="tgl" id="thinkBtn" title="Bấm để đổi mức suy nghĩ: tắt / vừa / sâu">Suy nghĩ: tắt</button><button type="button" class="tgl on" id="bgBtn" title="Giữ màn hình sáng khi đang trả lời, báo khi xong lúc cháu ở tab/app khác, tự thử lại khi quay về nếu bị ngắt">Chạy nền</button><button type="button" class="tgl on" id="fastBtn" title="Dùng model nhẹ (Haiku), tắt suy nghĩ sâu, trả lời gọn để ra chữ nhanh hơn">Nhanh</button><button type="button" class="tgl" id="resBtn" title="Bác tự tìm nhiều nguồn, đối chiếu rồi viết bài luận có chú thích và tài liệu tham khảo (chậm và tốn token hơn)">Viết luận</button></div>
+      <div class="tools"><button type="button" class="tgl" id="webBtn" title="Tự động: bác tự quyết khi nào cần tra cứu web và nêu nguồn (cần API kiểu Anthropic). Bấm để tắt.">Tìm web</button><button type="button" class="tgl" id="thinkBtn" title="Bấm để đổi mức suy nghĩ: tắt / vừa / sâu">Suy nghĩ: tắt</button><button type="button" class="tgl on" id="bgBtn" title="Giữ màn hình sáng khi đang trả lời, báo khi xong lúc cháu ở tab/app khác, tự thử lại khi quay về nếu bị ngắt">Chạy nền</button><button type="button" class="tgl on" id="fastBtn" title="Dùng model nhẹ (Haiku), tắt suy nghĩ sâu, trả lời gọn để ra chữ nhanh hơn">Nhanh</button><button type="button" class="tgl on" id="forceBtn" title="Luôn coi file/đoạn code cháu gửi là bản sao để sửa: không hỏi lại, trả TOÀN BỘ file đã sửa để tải về">Ép sửa file</button><button type="button" class="tgl" id="fsBtn" title="Phóng toàn màn hình (iPhone: vuốt về màn hình chính thì thu thành cửa sổ nhỏ, app vẫn chạy nền)">Toàn màn hình</button><button type="button" class="tgl" id="resBtn" title="Bác tự tìm nhiều nguồn, đối chiếu rồi viết bài luận có chú thích và tài liệu tham khảo (chậm và tốn token hơn)">Viết luận</button></div>
       <div class="composer">
         <button class="clip" type="button" onclick="$('fileInput').click()" aria-label="Đính kèm file" title="Đính kèm file">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 01-7.8-7.8l8.6-8.6a3.7 3.7 0 015.2 5.2l-8.6 8.6a1.8 1.8 0 01-2.6-2.6l7.9-7.9"/></svg>
@@ -562,7 +566,7 @@
     try { const r = await runSearch("Hiến pháp 2013 có bao nhiêu chương", 3); out.textContent = r.length ? "OK, " + r.length + " kết quả:\n" + r.map(x => "- " + x.title + " (" + x.url + ")").join("\n") : "Kết nối được nhưng không có kết quả (kiểm tra TAVILY_KEY)."; }
     catch (e) { out.textContent = "Lỗi: " + e.message + (/unauthorized/i.test(e.message) ? " (SECRET chưa đúng)" : ""); }
   };
-  const systemPrompt = () => BASE + STYLES.bua + (fastOn && !resOn ? " Trả lời NGẮN GỌN, vào thẳng vấn đề ngay câu đầu, không dài dòng, không lặp lại câu hỏi." : "") + CODE + ART + memPrompt() + (resOn ? RES + WRITE : "") + (webOn || resOn ? " Hôm nay là " + new Date().toLocaleDateString("vi-VN") + ". Có công cụ tìm web, tự quyết khi nào dùng: với câu hỏi về sự kiện, tin tức, số liệu, giá cả, luật, người hoặc tổ chức hiện tại, hay điều cháu nhờ kiểm chứng thì PHẢI tìm trước khi trả lời, dựa vào kết quả và nêu nguồn; kiến thức ổn định hoặc trò chuyện thường thì không cần tìm." : "") + projPrompt() + (wantsFile() || hasUpFile() ? FILEHELP : "") + (hasUpFile() ? EDITHELP : "") + extraSys;
+  const systemPrompt = () => BASE + STYLES.bua + (fastOn && !resOn ? " Trả lời NGẮN GỌN, vào thẳng vấn đề ngay câu đầu, không dài dòng, không lặp lại câu hỏi." : "") + CODE + ART + memPrompt() + (resOn ? RES + WRITE : "") + (webOn || resOn ? " Hôm nay là " + new Date().toLocaleDateString("vi-VN") + ". Có công cụ tìm web, tự quyết khi nào dùng: với câu hỏi về sự kiện, tin tức, số liệu, giá cả, luật, người hoặc tổ chức hiện tại, hay điều cháu nhờ kiểm chứng thì PHẢI tìm trước khi trả lời, dựa vào kết quả và nêu nguồn; kiến thức ổn định hoặc trò chuyện thường thì không cần tìm." : "") + projPrompt() + (wantsFile() || hasUpFile() || forceEdit ? FILEHELP : "") + (hasUpFile() || forceEdit ? EDITHELP + (forceEdit ? FORCEHELP : "") : "") + extraSys;
   function setCustomModel(m) {
     const sel = $("modelSelect");
     localStorage.setItem(S.CMODEL, m);
@@ -1806,7 +1810,22 @@
   const S_BG = "bacgiap_bg_v1", baseTitle = document.title;
   let bgOn = localStorage.getItem(S_BG) !== "0", wl = null, pendingRetry = false;
   const paintBg = () => $("bgBtn").classList.toggle("on", bgOn);
+  let ba = null;
+  function bgAudio(on) {
+    try {
+      if (on) {
+        if (!ba) {
+          const n = 8000, u = new Uint8Array(44 + n), d = new DataView(u.buffer), w = (o, t) => [...t].forEach((c, i) => u[o + i] = c.charCodeAt(0));
+          w(0, "RIFF"); d.setUint32(4, 36 + n, true); w(8, "WAVEfmt "); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
+          d.setUint32(24, 8000, true); d.setUint32(28, 8000, true); d.setUint16(32, 1, true); d.setUint16(34, 8, true); w(36, "data"); d.setUint32(40, n, true); u.fill(128, 44);
+          ba = new Audio(URL.createObjectURL(new Blob([u], { type: "audio/wav" }))); ba.loop = true;
+        }
+        ba.play().catch(() => {});
+      } else if (ba) ba.pause();
+    } catch (_) {}
+  }
   async function bgLock(on) {
+    bgAudio(on && bgOn);
     try {
       if (on && bgOn && "wakeLock" in navigator && !wl) { wl = await navigator.wakeLock.request("screen"); wl.addEventListener("release", () => { wl = null; }); }
       else if (!on && wl) { await wl.release(); wl = null; }
@@ -1834,6 +1853,51 @@
     if ("Notification" in window && Notification.permission === "denied") toast("Chưa bật thông báo trình duyệt, bác vẫn đổi tiêu đề tab khi xong");
   };
   paintBg();
+
+  /* ===== Ép sửa file ===== */
+  const FORCEHELP = ' CHẾ ĐỘ ÉP SỬA FILE (đang BẬT): mọi file hay đoạn code cháu gửi (html, txt, css, js, json...) đều là BẢN SAO để sửa. Khi cháu nhờ sửa/thêm/bớt, làm ngay, không hỏi lại, không từ chối, không chỉ đưa đoạn rời; luôn trả TOÀN BỘ file đã sửa trong một khối ```file:TÊN. Nếu cháu dán code mà không có tên file thì đặt tên ban-sao.html (nếu là html) hoặc ban-sao.txt. Hỏi đáp thường không liên quan file thì trả lời bình thường.';
+  let forceEdit = localStorage.getItem("bacgiap_forceedit_v1") !== "0";
+  $("forceBtn").classList.toggle("on", forceEdit);
+  $("forceBtn").onclick = () => { forceEdit = !forceEdit; localStorage.setItem("bacgiap_forceedit_v1", forceEdit ? "1" : "0"); $("forceBtn").classList.toggle("on", forceEdit); toast(forceEdit ? "Ép sửa file: bật (sửa trên bản sao, trả cả file)" : "Ép sửa file: tắt"); };
+
+  /* ===== Toàn màn hình + cửa sổ nhỏ (Picture-in-Picture, iOS) ===== */
+  (function () {
+    const cv = document.createElement("canvas"); cv.width = 720; cv.height = 405;
+    const g = cv.getContext("2d"), v = document.createElement("video");
+    v.muted = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.setAttribute("webkit-playsinline", ""); v.setAttribute("autopictureinpicture", "");
+    v.style.cssText = "position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none";
+    document.body.appendChild(v);
+    let timer = null;
+    const dark = () => matchMedia("(prefers-color-scheme: dark)").matches ? document.documentElement.dataset.theme !== "light" : document.documentElement.dataset.theme === "dark";
+    function draw() {
+      const d = dark(), W = cv.width, H = cv.height;
+      g.fillStyle = d ? "#262624" : "#faf9f5"; g.fillRect(0, 0, W, H);
+      g.fillStyle = "#c96442"; g.font = "600 26px sans-serif"; g.textBaseline = "top";
+      g.fillText("Bác Giáp · " + (busy ? "đang trả lời…" : "đã xong"), 24, 18);
+      const els = document.querySelectorAll(".msg.ai"), el = els[els.length - 1];
+      const t = el ? (el.querySelector(".bubble") || el).innerText.replace(/\s+/g, " ").trim() : "Chưa có câu trả lời";
+      g.fillStyle = d ? "#f0eee6" : "#1f1e1d"; g.font = "28px sans-serif";
+      const lines = []; let cur = "";
+      for (const w of t.split(" ")) { const x = cur ? cur + " " + w : w; if (g.measureText(x).width > W - 48 && cur) { lines.push(cur); cur = w; } else cur = x; }
+      if (cur) lines.push(cur);
+      const room = Math.floor((H - 70 - 12) / 38);
+      lines.slice(-room).forEach((l, i) => g.fillText(l, 24, 70 + i * 38));
+    }
+    const stop = () => { clearInterval(timer); timer = null; v.pause(); };
+    v.addEventListener("webkitpresentationmodechanged", () => { if (v.webkitPresentationMode === "inline") stop(); });
+    v.addEventListener("leavepictureinpicture", stop);
+    $("fsBtn").onclick = async () => {
+      try {
+        draw(); clearInterval(timer); timer = setInterval(draw, 400);
+        if (!v.srcObject) v.srcObject = cv.captureStream(10);
+        await v.play();
+        if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+        else if (v.requestPictureInPicture) await v.requestPictureInPicture();
+        else if (v.requestFullscreen) await v.requestFullscreen();
+        toast("Vuốt về màn hình chính để thu thành cửa sổ nhỏ");
+      } catch (e) { stop(); toast("Máy này không hỗ trợ cửa sổ nhỏ"); }
+    };
+  })();
 
   /* ===== Chế độ nhanh ===== */
   const STD_MODELS = ["claude-fable-5-2", "claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"];
