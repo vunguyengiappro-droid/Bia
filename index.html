@@ -312,7 +312,7 @@
     <button type="button" id="toBottom" class="to-bottom" aria-label="Cuộn xuống cuối"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button>
 <div class="composer-wrap">
       <div class="attachments" id="attachments"></div>
-      <div class="tools"><button type="button" class="tgl" id="webBtn" title="Cho Bác Giáp tra cứu web (cần API kiểu Anthropic)">Tìm web</button><button type="button" class="tgl" id="thinkBtn" title="Bấm để đổi mức suy nghĩ: tắt / vừa / sâu">Suy nghĩ: tắt</button><button type="button" class="tgl on" id="bgBtn" title="Giữ màn hình sáng khi đang trả lời, báo khi xong lúc cháu ở tab/app khác, tự thử lại khi quay về nếu bị ngắt">Chạy nền</button><button type="button" class="tgl on" id="fastBtn" title="Dùng model nhẹ (Haiku), tắt suy nghĩ sâu, trả lời gọn để ra chữ nhanh hơn">Nhanh</button><button type="button" class="tgl" id="resBtn" title="Bác tự tìm nhiều nguồn, đối chiếu rồi viết bài luận có chú thích và tài liệu tham khảo (chậm và tốn token hơn)">Viết luận</button></div>
+      <div class="tools"><button type="button" class="tgl" id="webBtn" title="Tự động: bác tự quyết khi nào cần tra cứu web và nêu nguồn (cần API kiểu Anthropic). Bấm để tắt.">Tìm web</button><button type="button" class="tgl" id="thinkBtn" title="Bấm để đổi mức suy nghĩ: tắt / vừa / sâu">Suy nghĩ: tắt</button><button type="button" class="tgl on" id="bgBtn" title="Giữ màn hình sáng khi đang trả lời, báo khi xong lúc cháu ở tab/app khác, tự thử lại khi quay về nếu bị ngắt">Chạy nền</button><button type="button" class="tgl on" id="fastBtn" title="Dùng model nhẹ (Haiku), tắt suy nghĩ sâu, trả lời gọn để ra chữ nhanh hơn">Nhanh</button><button type="button" class="tgl" id="resBtn" title="Bác tự tìm nhiều nguồn, đối chiếu rồi viết bài luận có chú thích và tài liệu tham khảo (chậm và tốn token hơn)">Viết luận</button></div>
       <div class="composer">
         <button class="clip" type="button" onclick="$('fileInput').click()" aria-label="Đính kèm file" title="Đính kèm file">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 01-7.8-7.8l8.6-8.6a3.7 3.7 0 015.2 5.2l-8.6 8.6a1.8 1.8 0 01-2.6-2.6l7.9-7.9"/></svg>
@@ -524,7 +524,7 @@
   const STYLES = {
     bua: " Phong cách: BỰA HẾT CỠ, lầy lội tối đa, kiểu bác già vui tính nhất hệ mặt trời. Câu nào cũng phải có muối: chơi chữ, ví von trời ơi đất hỡi, cường điệu phi thực tế, tự phong cho mình danh hiệu (\"đại sư phụ\", \"thánh tra cứu\"...), tự khen quá lố rồi tự dìm hàng, than thở vô lý, giả vờ kịch tính hoá chuyện nhỏ, thỉnh thoảng cà khịa cháu một cách dễ thương. Mỗi câu đùa chỉ một dòng ngắn, đừng lặp lại câu cũ và đừng để đùa làm câu trả lời dài ra. Chỉ đùa vui, không xúc phạm hay công kích ai. Dù bựa đến đâu, phần giải đáp vẫn phải đúng và đầy đủ, đùa xen kẽ chứ không thay thế câu trả lời. Riêng nội dung bên trong khối tệp ```file:...``` thì viết nghiêm túc, sạch sẽ, không chêm câu đùa."
   };
-  const systemPrompt = () => BASE + STYLES.bua + (fastOn && !resOn ? " Trả lời NGẮN GỌN, vào thẳng vấn đề ngay câu đầu, không dài dòng, không lặp lại câu hỏi." : "") + CODE + ART + memPrompt() + (resOn ? RES + WRITE : "") + (webOn || resOn ? " Hôm nay là " + new Date().toLocaleDateString("vi-VN") + ". Có công cụ tìm web: dùng khi cần thông tin mới hoặc cần kiểm chứng, và trả lời dựa trên kết quả." : "") + projPrompt() + (wantsFile() ? FILEHELP : "");
+  const systemPrompt = () => BASE + STYLES.bua + (fastOn && !resOn ? " Trả lời NGẮN GỌN, vào thẳng vấn đề ngay câu đầu, không dài dòng, không lặp lại câu hỏi." : "") + CODE + ART + memPrompt() + (resOn ? RES + WRITE : "") + (webOn || resOn ? " Hôm nay là " + new Date().toLocaleDateString("vi-VN") + ". Có công cụ tìm web, tự quyết khi nào dùng: với câu hỏi về sự kiện, tin tức, số liệu, giá cả, luật, người hoặc tổ chức hiện tại, hay điều cháu nhờ kiểm chứng thì PHẢI tìm trước khi trả lời, dựa vào kết quả và nêu nguồn; kiến thức ổn định hoặc trò chuyện thường thì không cần tìm." : "") + projPrompt() + (wantsFile() ? FILEHELP : "");
   function setCustomModel(m) {
     const sel = $("modelSelect");
     localStorage.setItem(S.CMODEL, m);
@@ -1102,7 +1102,7 @@
       }
       if (res && !res.ok && res.status === 400 && (opts.think || opts.web)) {
         let em = ""; try { em = (await res.clone().json()).error?.message || ""; } catch (_) {}
-        if (/think|budget|tool|search/i.test(em)) { toast("Máy chủ chưa hỗ trợ suy nghĩ sâu/tìm web, gửi lại bản thường"); opts.think = 0; opts.web = false; res = await callApi(usedPr, base, apiKey, model, official, abortCtl.signal, opts); }
+        if (/think|budget|tool|search/i.test(em)) { toast("Máy chủ chưa hỗ trợ suy nghĩ sâu/tìm web, gửi lại bản thường"); if (opts.web && /tool|search/i.test(em)) { webOn = false; localStorage.setItem(S_WEB, "0"); paintTgl(); } opts.think = 0; opts.web = false; res = await callApi(usedPr, base, apiKey, model, official, abortCtl.signal, opts); }
       }
       if (res && !res.ok && [400, 404].includes(res.status) && model !== selModel) {
         toast("Model nhanh không dùng được ở máy chủ này, đổi về model đang chọn"); model = selModel;
@@ -1554,7 +1554,7 @@
   }
 
   // --- Suy nghĩ + tìm web ---
-  let webOn = localStorage.getItem(S_WEB) === "1";
+  let webOn = localStorage.getItem(S_WEB) !== "0";
   const THINK_LV = [0, 4000, 10000], THINK_NAME = ["tắt", "vừa", "sâu"];
   let thinkLv = Math.max(0, THINK_LV.indexOf(Number(localStorage.getItem(S_THINK)) || 0));
   function paintTgl() {
