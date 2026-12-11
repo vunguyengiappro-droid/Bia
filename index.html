@@ -383,6 +383,18 @@
     <input id="tokenBudgetInput" type="number" min="1000" step="1000" value="100000" />
     <div class="btn-row"><button class="btn primary" onclick="saveSettings()">Lưu cài đặt</button></div>
 
+    <h3>Đồng bộ Google Sheets</h3>
+    <label class="check"><input id="shOn" type="checkbox" checked onchange="localStorage.setItem('sheet_on_v1', this.checked ? '1' : '0')" /> Tự động ghi mỗi lượt chat và bộ nhớ vào Google Sheets</label>
+    <label for="shUrlInput">URL Web app của Apps Script (kết thúc bằng /exec)</label>
+    <input id="shUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" />
+    <label for="shKeyInput">SECRET (trùng với dòng SECRET trong script)</label>
+    <input id="shKeyInput" type="password" placeholder="chuỗi bí mật tự đặt" autocomplete="off" />
+    <div class="btn-row">
+      <button class="btn" type="button" onclick="shTest()">Thử kết nối</button>
+      <button class="btn" type="button" onclick="shPushAll()">Đẩy toàn bộ lịch sử</button>
+    </div>
+    <div class="status" id="shStatus" style="white-space:pre-wrap;word-break:break-word"></div>
+
     <h3>Bộ nhớ</h3>
     <label class="check"><input id="memOn" type="checkbox" checked /> Cho Bác Giáp nhớ thông tin về cháu giữa các cuộc trò chuyện</label>
     <div class="memlist" id="memList"></div>
@@ -513,6 +525,7 @@
     $("emailInput").value = localStorage.getItem(S.EMAIL) || "";
     $("searchUrlInput").value = localStorage.getItem("search_worker_url_v1") || "";
     $("searchKeyInput").value = localStorage.getItem("search_worker_key_v1") || "";
+    $("shUrlInput").value = localStorage.getItem("sheet_url_v1") || "https://script.google.com/macros/s/AKfycby9xQLMhUMCqd9DixySzH-7AHsXR0gEFEXh8tNRiNIDfbhMKwWHUbWIai1lki7oRq7H/exec"; $("shKeyInput").value = localStorage.getItem("sheet_key_v1") || ""; $("shOn").checked = localStorage.getItem("sheet_on_v1") !== "0";
     const th = localStorage.getItem(S.THEME);
     if (th) document.documentElement.dataset.theme = th;
     updateTokenUI();
@@ -549,7 +562,7 @@
     try { const r = await runSearch("Hiến pháp 2013 có bao nhiêu chương", 3); out.textContent = r.length ? "OK, " + r.length + " kết quả:\n" + r.map(x => "- " + x.title + " (" + x.url + ")").join("\n") : "Kết nối được nhưng không có kết quả (kiểm tra TAVILY_KEY)."; }
     catch (e) { out.textContent = "Lỗi: " + e.message + (/unauthorized/i.test(e.message) ? " (SECRET chưa đúng)" : ""); }
   };
-  const systemPrompt = () => BASE + STYLES.bua + (fastOn && !resOn ? " Trả lời NGẮN GỌN, vào thẳng vấn đề ngay câu đầu, không dài dòng, không lặp lại câu hỏi." : "") + CODE + ART + memPrompt() + (resOn ? RES + WRITE : "") + (webOn || resOn ? " Hôm nay là " + new Date().toLocaleDateString("vi-VN") + ". Có công cụ tìm web, tự quyết khi nào dùng: với câu hỏi về sự kiện, tin tức, số liệu, giá cả, luật, người hoặc tổ chức hiện tại, hay điều cháu nhờ kiểm chứng thì PHẢI tìm trước khi trả lời, dựa vào kết quả và nêu nguồn; kiến thức ổn định hoặc trò chuyện thường thì không cần tìm." : "") + projPrompt() + (wantsFile() ? FILEHELP : "") + extraSys;
+  const systemPrompt = () => BASE + STYLES.bua + (fastOn && !resOn ? " Trả lời NGẮN GỌN, vào thẳng vấn đề ngay câu đầu, không dài dòng, không lặp lại câu hỏi." : "") + CODE + ART + memPrompt() + (resOn ? RES + WRITE : "") + (webOn || resOn ? " Hôm nay là " + new Date().toLocaleDateString("vi-VN") + ". Có công cụ tìm web, tự quyết khi nào dùng: với câu hỏi về sự kiện, tin tức, số liệu, giá cả, luật, người hoặc tổ chức hiện tại, hay điều cháu nhờ kiểm chứng thì PHẢI tìm trước khi trả lời, dựa vào kết quả và nêu nguồn; kiến thức ổn định hoặc trò chuyện thường thì không cần tìm." : "") + projPrompt() + (wantsFile() || hasUpFile() ? FILEHELP : "") + (hasUpFile() ? EDITHELP : "") + extraSys;
   function setCustomModel(m) {
     const sel = $("modelSelect");
     localStorage.setItem(S.CMODEL, m);
@@ -672,6 +685,7 @@
     const budget = Math.max(1000, Number($("tokenBudgetInput").value || 100000));
     localStorage.setItem("search_worker_url_v1", $("searchUrlInput").value.trim());
     localStorage.setItem("search_worker_key_v1", $("searchKeyInput").value.trim());
+    localStorage.setItem("sheet_url_v1", $("shUrlInput").value.trim()); localStorage.setItem("sheet_key_v1", $("shKeyInput").value.trim());
     localStorage.setItem(S.KEY, $("apiKeyInput").value.trim());
     saveCloudKey($("apiKeyInput").value.trim());
     localStorage.setItem(S.BUDGET, String(budget));
@@ -1230,11 +1244,11 @@
         if (redoRec) {
           const up = { reply: text, model, promptTokens: inTok, candTokens: outTok, totalTokens: total };
           const rr = await fetch(await dbUrl("/" + redoRec.id), { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(up) });
-          if (rr.ok) Object.assign(redoRec, up); else toast("Lưu Firebase thất bại (kiểm tra Rules)");
+          if (rr.ok) { Object.assign(redoRec, up); shSyncRec(redoRec); } else toast("Lưu Firebase thất bại (kiểm tra Rules)");
           return;
         }
         const r = await fetch(await dbUrl(""), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rec) });
-        if (r.ok) { const j = await r.json(); records.push({ id: j.name, ...rec }); renderConvList(); }
+        if (r.ok) { const j = await r.json(); records.push({ id: j.name, ...rec }); renderConvList(); shSyncRec(rec); }
         else toast("Lưu Firebase thất bại (kiểm tra Rules)");
       } catch (err) { toast("Lưu Firebase thất bại"); }
     } else {
@@ -1242,10 +1256,60 @@
     }
   }
 
+  /* ===== Đồng bộ Google Sheets (Apps Script) ===== */
+  function shCfg() { const u = (localStorage.getItem("sheet_url_v1") || "").trim(); return u ? { u, k: (localStorage.getItem("sheet_key_v1") || "").trim(), on: localStorage.getItem("sheet_on_v1") !== "0" } : null; }
+  async function shPost(payload) {
+    const c = shCfg(); if (!c) throw new Error("chưa nhập URL Apps Script");
+    const r = await fetch(c.u, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(Object.assign({ secret: c.k }, payload)) });
+    const j = await r.json().catch(() => null);
+    if (!j) throw new Error("phản hồi không hợp lệ (đã Deploy với quyền 'Anyone' chưa?)");
+    if (!j.ok) throw new Error(j.error === "unauthorized" ? "SECRET chưa đúng" : (j.error || "lỗi không rõ"));
+    return j;
+  }
+  function shRow(r) {
+    const d = new Date(r.createdAt || Date.now()), p = n => String(n).padStart(2, "0");
+    return [p(d.getDate()) + "/" + p(d.getMonth() + 1) + "/" + d.getFullYear() + " " + p(d.getHours()) + ":" + p(d.getMinutes()),
+      r.convId || "", r.model || "", String(r.prompt || "").slice(0, 49000), String(r.reply || "").slice(0, 49000),
+      (r.attachments || []).join(", "), r.promptTokens || 0, r.candTokens || 0, r.totalTokens || 0, (r.convId || "") + "|" + (r.createdAt || 0)];
+  }
+  async function shSyncRec(r) {
+    const c = shCfg(); if (!c || !c.on) return;
+    try { await shPost({ action: "rows", rows: [shRow(r)] }); } catch (e) { toast("Đồng bộ Sheets lỗi: " + e.message); }
+  }
+  let shMemTimer;
+  function shSyncMem() {
+    const c = shCfg(); if (!c || !c.on) return;
+    clearTimeout(shMemTimer);
+    shMemTimer = setTimeout(async () => { try { await shPost({ action: "memory", items: mem.slice() }); } catch (e) { toast("Đồng bộ bộ nhớ lỗi: " + e.message); } }, 1500);
+  }
+  window.shTest = async () => {
+    const out = $("shStatus");
+    localStorage.setItem("sheet_url_v1", $("shUrlInput").value.trim()); localStorage.setItem("sheet_key_v1", $("shKeyInput").value.trim());
+    out.textContent = "Đang thử...";
+    try { await shPost({ action: "ping" }); out.textContent = "Kết nối OK."; } catch (e) { out.textContent = "Lỗi: " + e.message; }
+  };
+  window.shPushAll = async () => {
+    const out = $("shStatus");
+    localStorage.setItem("sheet_url_v1", $("shUrlInput").value.trim()); localStorage.setItem("sheet_key_v1", $("shKeyInput").value.trim());
+    const recs = (typeof records !== "undefined" ? records : []).slice().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    if (!recs.length) { out.textContent = "Chưa có lịch sử nào để đẩy."; return; }
+    try {
+      for (let i = 0; i < recs.length; i += 30) {
+        out.textContent = "Đang đẩy " + Math.min(i + 30, recs.length) + "/" + recs.length + "...";
+        await shPost({ action: "rows", rows: recs.slice(i, i + 30).map(shRow) });
+      }
+      await shPost({ action: "memory", items: mem.slice() });
+      out.textContent = "Xong: " + recs.length + " lượt chat và " + mem.length + " ghi nhớ.";
+    } catch (e) { out.textContent = "Lỗi: " + e.message; }
+  };
+
   /* ================= Tính năng mới ================= */
   let lastFail = null;
   const maxTok = () => Number(localStorage.getItem("claude_max_tokens_v1")) || 8192;
   const FILEHELP = ' Khi người dùng muốn TẢI/XUẤT một tệp (báo cáo, bảng tính, slide, csv...; còn code thông thường thì cứ dùng khối code theo ngôn ngữ, chỉ dùng khối tệp khi họ xin tải về), hãy đặt TOÀN BỘ nội dung tệp trong một khối mã có dòng mở dạng ```file:ten-tep.duoi (ví dụ ```file:bao-cao.docx). Web sẽ hiện nút tải xuống. Định dạng: .docx và .pdf viết bằng markdown (# tiêu đề, **đậm**, - gạch đầu dòng, bảng |); .xlsx và .csv viết dạng CSV (ô có dấu phẩy thì bọc trong nháy kép); .pptx viết markdown, các slide cách nhau bằng một dòng ---, dòng # là tiêu đề slide, dòng - là ý chính; các loại khác (.md .txt .json .html .py ...) viết đúng nội dung tệp. Mỗi tệp một khối riêng, tên tệp không dấu, bên ngoài khối chỉ nói ngắn gọn.';
+
+  const hasUpFile = () => messages.some(m => Array.isArray(m.content) && m.content.some(b => b.type === "text" && b.text.startsWith("[File: ")));
+  const EDITHELP = ' SỬA FILE NGƯỜI DÙNG ĐÃ GỬI: Khi cháu nhờ sửa/chỉnh/thêm/bớt/fix một file văn bản hay code đã gửi lên (html, js, css, py, json, md, txt, csv...), hãy sửa trực tiếp trên NỘI DUNG FILE đó (bản sao trong cuộc trò chuyện), giữ nguyên mọi phần không được nhờ sửa, rồi trả về TOÀN BỘ file đã sửa, đầy đủ từ dòng đầu đến dòng cuối, trong MỘT khối ```file:TÊN-GỐC-Y-NGUYÊN (đúng tên và đuôi file cháu gửi, kể cả khi có dấu hoặc ký tự lạ) để cháu tải về thay file cũ. Tuyệt đối không trả đoạn code rời, không viết "giữ nguyên phần còn lại", không rút gọn bằng dấu "...". Nếu cháu gửi nhiều yêu cầu thì làm hết tất cả trong một lần. Sau khối file, liệt kê ngắn gọn các chỗ đã đổi. Nếu cháu sửa tiếp, luôn sửa trên phiên bản file MỚI NHẤT bác vừa trả, không quay về bản cũ, và đừng làm mất các chỗ đã sửa ở lượt trước.';
 
   function ctx() {
     const n = messages.length;
@@ -1253,17 +1317,33 @@
       if (typeof m.content === "string") return m;
       const d = n - 1 - j;
       return { role: m.role, content: m.content.map(b => {
-        if ((b.type === "image" || b.type === "document") && d > 4) return { type: "text", text: "[" + (b.type === "image" ? "Ảnh" : "PDF") + " đã gửi trước đó, được lược bỏ để tiết kiệm token. Cần xem lại thì nhờ cháu gửi lại.]" };
-        if (b.type === "text" && d > 8 && b.text.startsWith("[File: ") && b.text.length > 3000) return { type: "text", text: b.text.slice(0, 3000) + "\n...[lược bớt phần còn lại để tiết kiệm token]\n```" };
+        if ((b.type === "image" || b.type === "document") && d > 8) return { type: "text", text: "[" + (b.type === "image" ? "Ảnh" : "PDF") + " đã gửi trước đó, được lược bỏ để tiết kiệm token. Cần xem lại thì nhờ cháu gửi lại.]" };
+        if (b.type === "text" && d > 16 && b.text.startsWith("[File: ") && b.text.length > 8000) return { type: "text", text: b.text.slice(0, 8000) + "\n...[lược bớt phần còn lại để tiết kiệm token]\n```" };
         return b;
       }) };
     });
     const sz = m => typeof m.content === "string" ? m.content.length : m.content.reduce((a, b) => a + (b.text ? b.text.length : 20000), 0);
     let tot = 0, i = all.length;
-    while (i > 0 && tot + sz(all[i - 1]) <= 120000) { tot += sz(all[i - 1]); i--; }
+    while (i > 0 && tot + sz(all[i - 1]) <= 240000) { tot += sz(all[i - 1]); i--; }
     i = Math.min(i, all.length - 1);
     while (i < all.length - 1 && all[i].role !== "user") i++;
-    return all.slice(i);
+    const kept = all.slice(i);
+    // Phần bị cắt: giữ lại bản tóm tắt ngắn để không quên các câu đã hỏi trước đó
+    if (i > 0) {
+      const one = (m, k) => String(promptOf(m)).replace(/\s+/g, " ").trim().slice(0, k);
+      const lines = []; let sum = 0;
+      for (let j = i - 1; j >= 0 && lines.length < 80; j--) {
+        const m = all[j];
+        const t = m.role === "user" ? "Cháu hỏi: " + one(m, 300) : "Bác đáp: " + one(m, 160);
+        if (sum + t.length > 14000) break;
+        sum += t.length; lines.unshift(t);
+      }
+      const note = { type: "text", text: "[GHI CHÚ HỆ THỐNG: Cuộc trò chuyện này dài nên phần đầu đã được rút gọn. Tóm tắt các lượt trước đó, theo thứ tự cũ → mới (chỉ để nhớ ngữ cảnh, không cần nhắc lại):\n" + lines.join("\n") + "\n— Hết phần tóm tắt, nội dung đầy đủ tiếp theo —]" };
+      const f = kept[0];
+      const fb = typeof f.content === "string" ? [{ type: "text", text: f.content }] : f.content;
+      kept[0] = { role: f.role, content: [note, ...fb] };
+    }
+    return kept;
   }
   function cacheMark(ms) {
     if (!ms.length) return ms;
@@ -1293,7 +1373,7 @@
     const m = lang.match(/^file:(.+)$/i);
     if (m) {
       const name = m[1].trim().replace(/[\\/:*?"<>|]/g, "_") || "tep.txt";
-      return `<div class="filecard" data-name="${esc(name)}" data-c="${encodeURIComponent(code)}"><span class="fi">${esc(extOf(name).slice(0, 4).toUpperCase() || "FILE")}</span><span class="fn">${esc(name)}</span><span class="fs">${(code.length / 1024).toFixed(1)} KB</span><button type="button" data-dl>Tải xuống</button></div>`;
+      return `<div class="filecard" data-name="${esc(name)}" data-c="${encodeURIComponent(code)}"><span class="fi">${esc(extOf(name).slice(0, 4).toUpperCase() || "FILE")}</span><span class="fn">${esc(name)}</span><span class="fs">${(code.length / 1024).toFixed(1)} KB</span><button type="button" data-dl>Tải xuống</button>${window.showSaveFilePicker && !/\.(docx|pdf|pptx|xlsx)$/i.test(name) ? '<button type="button" data-ow>Lưu đè…</button>' : ""}</div>`;
     }
     const l = lang.split(/\s/)[0];
     return `<pre><div class="codebar"><span>${esc(l)}</span><span>${l.toLowerCase() === "html" ? '<button type="button" data-run>Chạy thử</button>' : ""}${["html", "svg", "markdown", "md"].includes(l.toLowerCase()) ? '<button type="button" data-art>Mở bên cạnh</button>' : ""}<button type="button" data-sv>Tải</button><button type="button" data-cp>Sao chép</button></span></div><code${l ? ` class="language-${esc(l)}"` : ""}>${esc(code)}</code></pre>`;
@@ -1564,6 +1644,16 @@
     const t = e.target;
     const cp = t.closest("[data-cp]");
     if (cp) { navigator.clipboard.writeText(cp.closest("pre").querySelector("code").innerText).then(() => toast("Đã sao chép")); return; }
+    const ow = t.closest("[data-ow]");
+    if (ow) {
+      const c = ow.closest(".filecard"), nm = c.dataset.name;
+      try {
+        const h = await window.showSaveFilePicker({ suggestedName: nm });
+        const w = await h.createWritable(); await w.write(decodeURIComponent(c.dataset.c)); await w.close();
+        toast("Đã ghi vào " + h.name);
+      } catch (err) { if (err && err.name !== "AbortError") toast("Không lưu được: " + err.message); }
+      return;
+    }
     const dl = t.closest("[data-dl]");
     if (dl) { const c = dl.closest(".filecard"); try { await downloadFile(c.dataset.name, decodeURIComponent(c.dataset.c)); } catch (err) { toast("Không tạo được tệp: " + err.message); } return; }
     const sv = t.closest("[data-sv]");
@@ -1664,7 +1754,7 @@
   }
   let memTimer;
   function saveMem() {
-    localStorage.setItem(S_MEM, JSON.stringify(mem)); renderMem();
+    localStorage.setItem(S_MEM, JSON.stringify(mem)); renderMem(); shSyncMem();
     if (!currentUser) return;
     clearTimeout(memTimer);
     memTimer = setTimeout(async () => {
@@ -1692,7 +1782,7 @@
         const k = m[1].trim().toLowerCase();
         if (k) { const n = mem.length; mem = mem.filter(x => !x.toLowerCase().includes(k)); removed += n - mem.length; }
       }
-      if (mem.length > 40) mem = mem.slice(-40);
+      if (mem.length > 80) mem = mem.slice(-80);
       if (added || removed) { saveMem(); toast(added ? "Đã ghi nhớ " + added + " điều mới" : "Đã xoá khỏi bộ nhớ"); }
     }
     return clean(t).replace(/\n{3,}/g, "\n\n").trim();
