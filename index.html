@@ -4,6 +4,9 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Bác Giáp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
 <style>
   :root {
     --bg: #faf9f5;
@@ -18,7 +21,7 @@
     --danger: #b3261e;
     --code-bg: #f3f1ea;
     --shadow: 0 2px 16px rgba(31,30,29,.07);
-    --serif: "Tiempos Text", "Source Serif 4", Georgia, "Times New Roman", serif;
+    --serif: "Source Serif 4", "Noto Serif", "Times New Roman", Cambria, serif;
     --sans: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   }
   @media (prefers-color-scheme: dark) {
@@ -88,7 +91,7 @@
   .msg.user .bubble { background: var(--user-bubble); padding: 10px 16px; border-radius: 18px; max-width: 85%; white-space: pre-wrap; word-wrap: break-word; line-height: 1.55; }
   .msg.ai { display: flex; gap: 12px; }
   .msg.ai .logo { width: 24px; height: 24px; color: var(--accent); flex-shrink: 0; margin-top: 3px; }
-  .msg.ai .body { flex: 1; min-width: 0; font-family: var(--serif); font-size: 16.5px; line-height: 1.7; word-wrap: break-word; }
+  .msg.ai .body { text-rendering: optimizeLegibility; font-kerning: normal; flex: 1; min-width: 0; font-family: var(--serif); font-size: 16.5px; line-height: 1.7; word-wrap: break-word; }
   .msg.ai .body > :first-child { margin-top: 0; }
   .msg.ai .body p { margin: 0 0 12px; }
   .msg.ai .body h1, .msg.ai .body h2, .msg.ai .body h3 { font-family: var(--serif); font-weight: 600; margin: 18px 0 8px; line-height: 1.3; }
@@ -277,7 +280,8 @@
     </select>
     <div class="btn-row">
       <button class="btn" type="button" onclick="usePreset()">Điền sẵn nhubcode</button>
-      <button class="btn" type="button" onclick="openQuota()">Kiểm tra quota</button>
+      <button class="btn" type="button" onclick="checkQuota()">Kiểm tra quota</button>
+      <button class="btn" type="button" onclick="openQuota()">Mở trang check</button>
       <button class="btn" type="button" onclick="testApi()">Kiểm tra kết nối</button>
     </div>
     <div class="status" id="apiTest" style="white-space:pre-wrap;word-break:break-word"></div>
@@ -324,7 +328,7 @@
   const persistReady = setPersistence(auth, browserLocalPersistence).catch(() => {});
 
   const S = {
-    KEY: "claude_api_key_v1", BASE: "api_base_url_v1", PROTO: "api_proto_v1", CMODEL: "api_custom_model_v1", MODEL: "claude_model_v1", EMAIL: "firebase_saved_email_v1", STYLE: "bacgiap_style_v1",
+    KEY: "claude_api_key_v1", BASE: "api_base_url_v1", PROTO: "api_proto_v1", QEP: "api_quota_ep_v1", CMODEL: "api_custom_model_v1", MODEL: "claude_model_v1", EMAIL: "firebase_saved_email_v1", STYLE: "bacgiap_style_v1",
     BUDGET: "claude_token_budget_v1", USED: "claude_token_used_v1", LAST: "claude_token_last_v1", THEME: "ui_theme_v1"
   };
   const $ = id => document.getElementById(id);
@@ -332,6 +336,7 @@
   const AI_LOGO = '<svg class="logo" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 6.1L20 6l-3.2 5.4L22 14l-6.3.6L17 21l-5-3.8L7 21l1.3-6.4L2 14l5.2-2.6L4 6l6.1 2.1z"/></svg>';
 
   let currentUser = null;
+  let serverQuota = null;
   let records = [];          // all saved exchanges
   let convId = newId();      // current conversation id
   let messages = [];         // [{role, content}] of current conversation
@@ -339,7 +344,7 @@
   let abortCtl = null;
 
   function newId() { return "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
-  function esc(s) { return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+  function esc(s) { return String(s).normalize("NFC").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
   function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove("show"), 2200); }
 
   /* ---------- Markdown nhẹ ---------- */
@@ -350,7 +355,7 @@
             .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
   }
   function md(src) {
-    const parts = String(src).split(/```/);
+    const parts = String(src).normalize("NFC").split(/```/);
     let out = "";
     parts.forEach((part, i) => {
       if (i % 2 === 1) {
@@ -390,6 +395,12 @@
     $("remTokensVal").textContent = rem.toLocaleString();
     $("meterText").textContent = "Token còn lại: " + rem.toLocaleString();
     $("meterFill").style.width = Math.min(100, (used / budget) * 100) + "%";
+    if (serverQuota) {
+      const q = serverQuota, fmt = n => Math.round(n).toLocaleString();
+      $("remTokensVal").textContent = fmt(q.rem);
+      $("meterText").textContent = q.total ? `Quota: còn ${fmt(q.rem)} / ${fmt(q.total)}` : `Quota còn lại: ${fmt(q.rem)}`;
+      if (q.total) $("meterFill").style.width = Math.min(100, Math.max(0, (1 - q.rem / q.total) * 100)) + "%";
+    }
   }
 
   /* ---------- Cài đặt ---------- */
@@ -478,6 +489,67 @@
     }
     out.textContent = lines.join("\n");
   };
+  /* ---------- Quota nhubcode ---------- */
+  const QCANDS = [
+    ["GET", "/api/usage/token", "bearer"],
+    ["GET", "/v1/usage", "bearer"],
+    ["GET", "/v1/dashboard/billing/subscription", "bearer"],
+    ["GET", "/v1/key", "bearer"],
+    ["GET", "/v1/me", "bearer"],
+    ["POST", "/check/api", "body"],
+    ["POST", "/check/query", "body"],
+    ["POST", "/api/check", "body"],
+    ["GET", "/check/api", "query"]
+  ];
+  function parseQuota(j) {
+    const flat = {};
+    (function walk(o, p) {
+      if (o && typeof o === "object") { for (const [k, v] of Object.entries(o)) walk(v, p ? p + "." + k : k); }
+      else if (typeof o === "number" || (typeof o === "string" && o.trim() !== "" && !isNaN(Number(o)))) flat[p] = Number(o);
+    })(j, "");
+    const pick = re => { const e = Object.entries(flat).find(([k]) => re.test(k.split(".").pop())); return e ? e[1] : null; };
+    let rem = pick(/remain|available|balance|^left/i);
+    const used = pick(/^(total_)?(used|usage|consumed)|used_quota|used_token/i);
+    let total = pick(/granted|^total$|^quota$|total_quota|^limit|allowance|hard_limit/i);
+    if (rem == null && total != null && used != null) rem = total - used;
+    if (total == null && rem != null && used != null) total = rem + used;
+    if (rem == null) return null;
+    return { rem, total, used, expires: pick(/expire|expiry/i) };
+  }
+  async function refreshQuota(verbose) {
+    const out = $("apiTest");
+    const key = ($("apiKeyInput").value || localStorage.getItem(S.KEY) || "").trim();
+    const base = ($("baseUrlInput").value || localStorage.getItem(S.BASE) || "").trim();
+    if (!key || !base || base.includes("api.anthropic.com")) { if (verbose) out.textContent = "Cần Base URL nhubcode và API key trước."; return; }
+    let origin; try { origin = new URL(base).origin; } catch (_) { return; }
+    const known = localStorage.getItem(S.QEP);
+    const idxs = known !== null && QCANDS[Number(known)] ? [Number(known)] : QCANDS.map((_, i) => i);
+    const log = [];
+    if (verbose) out.textContent = "Đang kiểm tra quota...";
+    for (const i of idxs) {
+      const [m, path, mode] = QCANDS[i];
+      try {
+        let url = origin + path, headers = {}, body;
+        if (mode === "bearer") headers.Authorization = "Bearer " + key;
+        else if (mode === "body") { headers["Content-Type"] = "application/json"; body = JSON.stringify({ key, api_key: key, apiKey: key }); }
+        else url += "?key=" + encodeURIComponent(key);
+        const r = await fetch(url, { method: m, headers, body });
+        const ct = r.headers.get("content-type") || "";
+        const txt = await r.text();
+        log.push(`${m} ${path}: HTTP ${r.status}${ct.includes("json") ? "" : " (" + (ct.split(";")[0] || "?") + ")"} ${txt.slice(0, 140)}`);
+        if (!r.ok || !ct.includes("json")) continue;
+        let q = null; try { q = parseQuota(JSON.parse(txt)); } catch (_) {}
+        if (q) {
+          serverQuota = q; localStorage.setItem(S.QEP, String(i)); updateTokenUI();
+          if (verbose) out.textContent = `Quota còn lại: ${Math.round(q.rem).toLocaleString()}` + (q.total ? ` / ${Math.round(q.total).toLocaleString()}` : "") + ` (nguồn: ${m} ${path})`;
+          return;
+        }
+      } catch (e) { log.push(`${m} ${path}: ${e.message}`); }
+    }
+    localStorage.removeItem(S.QEP);
+    if (verbose) out.textContent = "Chưa đọc được quota tự động. Kết quả các địa chỉ đã thử:\n" + log.join("\n");
+  }
+  window.checkQuota = () => refreshQuota(true);
   window.openQuota = () => {
     const b = ($("baseUrlInput").value || "").trim();
     try { window.open(new URL(b).origin + "/check", "_blank", "noopener"); } catch (_) { toast("Nhập Base URL trước"); }
@@ -937,6 +1009,7 @@
     localStorage.setItem(S.LAST, String(total));
     localStorage.setItem(S.USED, String(Number(localStorage.getItem(S.USED) || 0) + total));
     updateTokenUI();
+    setTimeout(() => refreshQuota(false), 1500);
     addFoot(body, total);
 
     if (currentUser) {
@@ -958,7 +1031,7 @@
       $("userName").textContent = user.email;
       $("avatar").textContent = (user.email || "?")[0].toUpperCase();
       loadHistory();
-      loadCloudKey();
+      loadCloudKey().then(() => refreshQuota(false));
     } else {
       $("authStatus").textContent = "Chưa đăng nhập.";
       $("userName").textContent = "Chưa đăng nhập";
@@ -984,6 +1057,7 @@
   $("passwordInput").addEventListener("keydown", e => { if (e.key === "Enter") loginUser(); });
 
   initFromStorage();
+  setTimeout(() => refreshQuota(false), 1500);
   // Lần đầu chưa có API key hoặc chưa đăng nhập thì tự mở cài đặt
   setTimeout(() => { if (!localStorage.getItem(S.KEY) && !auth.currentUser) openSettings(); }, 600);
 </script>
