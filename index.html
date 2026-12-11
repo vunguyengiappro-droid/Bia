@@ -225,6 +225,33 @@
   .projbox { display: flex; align-items: center; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font-size: 13px; }
   .projbox[hidden] { display: none; }
   .projbox button { border: none; background: none; padding: 6px 8px; color: var(--text); }
+  /* --- Tìm web · Suy nghĩ · Artifact · Bộ nhớ --- */
+  .tools { max-width: 760px; margin: 0 auto 6px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .tgl { border: 1px solid var(--border); background: var(--surface); color: var(--muted); border-radius: 999px; padding: 4px 11px; font-size: 12.5px; }
+  .tgl.on { border-color: var(--accent); color: var(--accent); background: rgba(201,100,66,.09); }
+  details.think { margin: 0 0 8px; border: 1px solid var(--border); border-radius: 10px; padding: 6px 12px; background: var(--surface); font-size: 13.5px; color: var(--muted); }
+  details.think summary { cursor: pointer; font-weight: 500; }
+  details.think .tt { white-space: pre-wrap; margin-top: 6px; max-height: 260px; overflow-y: auto; font-size: 13px; line-height: 1.55; }
+  .wstat { font-size: 13px; color: var(--muted); margin: 0 0 6px; }
+  .artpanel { width: 0; flex-shrink: 0; overflow: hidden; background: var(--surface); border-left: 0 solid var(--border); display: flex; flex-direction: column; transition: width .25s; }
+  .app.art-open .artpanel { width: min(50vw, 760px); border-left-width: 1px; }
+  .arthead { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--border); font-size: 13px; white-space: nowrap; }
+  .arthead b { font-weight: 600; margin-right: auto; overflow: hidden; text-overflow: ellipsis; }
+  .arthead button { border: none; background: none; color: var(--muted); border-radius: 8px; padding: 4px 9px; font-size: 13px; }
+  .arthead button.on { background: rgba(127,127,120,.16); color: var(--text); }
+  .arthead button:hover { color: var(--text); }
+  #artBody { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; }
+  #artBody iframe { flex: 1; border: none; background: #fff; width: 100%; }
+  .artcode { margin: 0; padding: 14px; font: 12.5px/1.55 ui-monospace, Menlo, Consolas, monospace; white-space: pre; overflow: auto; flex: 1; background: var(--code-bg); color: var(--text); }
+  .artmd { padding: 16px 20px; font-family: var(--serif); }
+  @media (max-width: 800px) {
+    .artpanel { position: fixed; inset: 0; width: 100%; z-index: 55; transform: translateX(100%); transition: transform .25s; padding-top: env(safe-area-inset-top, 0px); }
+    .app.art-open .artpanel { width: 100%; transform: none; }
+  }
+  .memlist { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
+  .memit { display: flex; gap: 8px; align-items: flex-start; border: 1px solid var(--border); background: var(--surface); border-radius: 9px; padding: 6px 10px; font-size: 13.5px; }
+  .memit span { flex: 1; }
+  .memit button { border: none; background: none; color: var(--muted); font-size: 16px; }
 </style>
 </head>
 <body>
@@ -277,7 +304,7 @@
       <div class="welcome" id="welcome">
         <svg class="logo" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 6.1L20 6l-3.2 5.4L22 14l-6.3.6L17 21l-5-3.8L7 21l1.3-6.4L2 14l5.2-2.6L4 6l6.1 2.1z"/></svg>
         <h1>Bác Giáp nghe đây, cháu hỏi gì nào?</h1>
-        <p>Hội thoại được lưu vào tài khoản Firebase của bạn.</p>
+        <p>Trên thông thiên văn dưới tường địa lý</p>
       </div>
       <div class="thread" id="thread"></div>
     </div>
@@ -285,6 +312,7 @@
     <button type="button" id="toBottom" class="to-bottom" aria-label="Cuộn xuống cuối"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button>
 <div class="composer-wrap">
       <div class="attachments" id="attachments"></div>
+      <div class="tools"><button type="button" class="tgl" id="webBtn" title="Cho Bác Giáp tra cứu web (cần API kiểu Anthropic)">Tìm web</button><button type="button" class="tgl" id="thinkBtn" title="Bấm để đổi mức suy nghĩ: tắt / vừa / sâu">Suy nghĩ: tắt</button><button type="button" class="tgl on" id="bgBtn" title="Giữ màn hình sáng khi đang trả lời, báo khi xong lúc cháu ở tab/app khác, tự thử lại khi quay về nếu bị ngắt">Chạy nền</button><button type="button" class="tgl on" id="fastBtn" title="Dùng model nhẹ (Haiku), tắt suy nghĩ sâu, trả lời gọn để ra chữ nhanh hơn">Nhanh</button></div>
       <div class="composer">
         <button class="clip" type="button" onclick="$('fileInput').click()" aria-label="Đính kèm file" title="Đính kèm file">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 01-7.8-7.8l8.6-8.6a3.7 3.7 0 015.2 5.2l-8.6 8.6a1.8 1.8 0 01-2.6-2.6l7.9-7.9"/></svg>
@@ -300,6 +328,10 @@
       <div class="hint">Enter để gửi · Shift+Enter xuống dòng · Kéo thả, dán hoặc bấm kẹp giấy để gửi ảnh, PDF, Word, Excel, code…</div>
     </div>
   </main>
+  <aside class="artpanel" id="artPanel" aria-label="Xem trước">
+    <div class="arthead"><b id="artTitle"></b><button type="button" data-v="view" id="tabView">Xem trước</button><button type="button" data-v="code" id="tabCode">Mã</button><button type="button" data-acp>Sao chép</button><button type="button" data-asv>Tải</button><button type="button" data-close aria-label="Đóng">×</button></div>
+    <div id="artBody"></div>
+  </aside>
 </div>
 
 <!-- Settings -->
@@ -343,6 +375,11 @@
     <label for="tokenBudgetInput">Ngân sách token theo dõi</label>
     <input id="tokenBudgetInput" type="number" min="1000" step="1000" value="100000" />
     <div class="btn-row"><button class="btn primary" onclick="saveSettings()">Lưu cài đặt</button></div>
+
+    <h3>Bộ nhớ</h3>
+    <label class="check"><input id="memOn" type="checkbox" checked /> Cho Bác Giáp nhớ thông tin về cháu giữa các cuộc trò chuyện</label>
+    <div class="memlist" id="memList"></div>
+    <div class="btn-row"><input id="memNew" type="text" maxlength="200" placeholder="Thêm một điều để bác nhớ…" style="flex:1;min-width:0" /><button class="btn" type="button" onclick="addMem()">Thêm</button><button class="btn danger" type="button" onclick="clearMem()">Xóa hết</button></div>
 
     <h3>Token</h3>
     <div class="stats">
@@ -407,7 +444,7 @@
             .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
   }
   function md(src) {
-    const parts = String(src).normalize("NFC").split(/```/);
+    const parts = clean(String(src).normalize("NFC")).split(/```/);
     let out = "";
     parts.forEach((part, i) => {
       if (i % 2 === 1) {
@@ -487,7 +524,7 @@
   const STYLES = {
     bua: " Phong cách: BỰA HẾT CỠ, lầy lội tối đa, kiểu bác già vui tính nhất hệ mặt trời. Câu nào cũng phải có muối: chơi chữ, ví von trời ơi đất hỡi, cường điệu phi thực tế, tự phong cho mình danh hiệu (\"đại sư phụ\", \"thánh tra cứu\"...), tự khen quá lố rồi tự dìm hàng, than thở vô lý, giả vờ kịch tính hoá chuyện nhỏ, thỉnh thoảng cà khịa cháu một cách dễ thương. Mỗi câu đùa chỉ một dòng ngắn, đừng lặp lại câu cũ và đừng để đùa làm câu trả lời dài ra. Chỉ đùa vui, không xúc phạm hay công kích ai. Dù bựa đến đâu, phần giải đáp vẫn phải đúng và đầy đủ, đùa xen kẽ chứ không thay thế câu trả lời. Riêng nội dung bên trong khối tệp ```file:...``` thì viết nghiêm túc, sạch sẽ, không chêm câu đùa."
   };
-  const systemPrompt = () => BASE + STYLES.bua + CODE + projPrompt() + (wantsFile() ? FILEHELP : "");
+  const systemPrompt = () => BASE + STYLES.bua + (fastOn ? " Trả lời NGẮN GỌN, vào thẳng vấn đề ngay câu đầu, không dài dòng, không lặp lại câu hỏi." : "") + CODE + ART + memPrompt() + (webOn ? " Hôm nay là " + new Date().toLocaleDateString("vi-VN") + ". Có công cụ tìm web: dùng khi cần thông tin mới hoặc cần kiểm chứng, và trả lời dựa trên kết quả." : "") + projPrompt() + (wantsFile() ? FILEHELP : "");
   function setCustomModel(m) {
     const sel = $("modelSelect");
     localStorage.setItem(S.CMODEL, m);
@@ -863,7 +900,7 @@
   window.onKey = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); onSendClick(); } };
   window.onSendClick = () => { if (busy) { abortCtl?.abort(); } else { sendPrompt(); } };
 
-  function setBusy(v) {
+  function setBusy(v) { bgLock(v);
     busy = v;
     const b = $("sendBtn");
     b.classList.toggle("stop", v);
@@ -959,14 +996,14 @@
         : b)
     }))];
   }
-  function callApi(proto, base, apiKey, model, official, signal) {
+  function callApi(proto, base, apiKey, model, official, signal, opts = {}) {
     if (proto === "anthropic") {
       const headers = { "Content-Type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" };
       if (official) headers["anthropic-dangerous-direct-browser-access"] = "true"; else headers["Authorization"] = "Bearer " + apiKey;
-      return fetch(base + "/messages", { method: "POST", signal, headers, body: JSON.stringify({ model, max_tokens: maxTok(), stream: true, system: official ? [{ type: "text", text: systemPrompt(), cache_control: { type: "ephemeral" } }] : systemPrompt(), messages: official ? cacheMark(ctx()) : ctx() }) });
+      return fetch(base + "/messages", { method: "POST", signal, headers, body: JSON.stringify(Object.assign({ model, max_tokens: outMax() + (opts.think || 0), stream: true, system: official ? [{ type: "text", text: systemPrompt(), cache_control: { type: "ephemeral" } }] : systemPrompt(), messages: official ? cacheMark(ctx()) : ctx() }, opts.think ? { thinking: { type: "enabled", budget_tokens: opts.think } } : {}, opts.web ? { tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 5 }] } : {})) });
     }
     return fetch(base + "/chat/completions", { method: "POST", signal, headers: { "Content-Type": "application/json", "Authorization": "Bearer " + apiKey },
-      body: JSON.stringify({ model, max_tokens: maxTok(), stream: true, stream_options: { include_usage: true }, messages: toOpenAI() }) });
+      body: JSON.stringify({ model, max_tokens: outMax(), stream: true, stream_options: { include_usage: true }, messages: toOpenAI() }) });
   }
 
   async function sendPrompt() {
@@ -1015,10 +1052,32 @@
 
   async function gen0(prompt, files = [], redoRec) {
     const apiKey = (localStorage.getItem(S.KEY) || $("apiKeyInput").value).trim();
-    const model = $("modelSelect").value;
+    const selModel = $("modelSelect").value;
+    let model = (fastOn && STD_MODELS.includes(selModel)) ? "claude-haiku-5-5" : selModel;
     $("welcome").style.display = "none";
     const body = addAI(); body.classList.add("typing"); scrollDown(true); setBusy(true);
     abortCtl = new AbortController();
+    const opts = { think: fastOn ? 0 : THINK_LV[thinkLv], web: webOn };
+    const ui = { think: null, done: false, src: [], cur: null, jbuf: "", wst: null };
+    const col = body.parentElement;
+    const ensureThink = () => { if (!ui.think) { ui.think = document.createElement("details"); ui.think.className = "think"; ui.think.open = true; ui.think.innerHTML = '<summary>Đang suy nghĩ…</summary><div class="tt"></div>'; col.insertBefore(ui.think, body); } return ui.think; };
+    const addThought = t => { ensureThink().querySelector(".tt").textContent += t; scrollDown(); };
+    const setStat = s => { if (!s) { ui.wst?.remove(); ui.wst = null; return; } if (!ui.wst) { ui.wst = document.createElement("div"); ui.wst.className = "wstat"; col.insertBefore(ui.wst, body); } ui.wst.textContent = s; };
+    const closeThink = () => { if (ui.think && !ui.done) { ui.done = true; ui.think.open = false; ui.think.querySelector("summary").textContent = "Đã suy nghĩ"; } };
+    const firstText = () => { closeThink(); if (ui.wst && ui.cur !== "search") setStat(null); };
+    const onBlock = cb => {
+      if (!cb) return;
+      if (cb.type === "thinking") ensureThink();
+      else if (cb.type === "server_tool_use") { ui.cur = "search"; ui.jbuf = ""; closeThink(); setStat("Đang tìm web…"); }
+      else if (cb.type === "web_search_tool_result") {
+        if (Array.isArray(cb.content)) { for (const r of cb.content) if (r.url && !ui.src.some(s => s.url === r.url)) ui.src.push({ title: r.title || r.url, url: r.url }); setStat("Đang đọc " + ui.src.length + " nguồn…"); }
+        else { toast("Tìm web lỗi: " + (cb.content?.error_code || "không rõ")); setStat(null); }
+      }
+      else if (cb.type === "text" && text && !/\s$/.test(text)) text += "\n\n";
+    };
+    const onStop = () => {
+      if (ui.cur === "search") { try { const q = JSON.parse(ui.jbuf || "{}").query; if (q) setStat("Đang tìm: " + q); } catch (_) {} ui.cur = null; }
+    };
 
     let text = "", inTok = 0, outTok = 0, failed = false, stopReason = "", cacheRead = 0;
     try {
@@ -1026,10 +1085,10 @@
       const official = base.includes("api.anthropic.com");
       let proto = official ? "anthropic" : (localStorage.getItem(S.PROTO) || "auto");
       const tryOrder = proto === "auto" ? ["anthropic", "openai"] : [proto];
-      let res = null, lastErr = null;
+      let res = null, lastErr = null, usedPr = tryOrder[0];
       for (const pr of tryOrder) {
         try {
-          res = await callApi(pr, base, apiKey, model, official, abortCtl.signal);
+          usedPr = pr; res = await callApi(pr, base, apiKey, model, official, abortCtl.signal, opts);
           if (res.ok || !(tryOrder.length > 1 && pr === "anthropic" && [404, 405].includes(res.status))) {
             if (res.ok && proto === "auto") localStorage.setItem(S.PROTO, pr);
             if (res.ok && proto === "auto") { $("protoSelect").value = pr; }
@@ -1040,6 +1099,14 @@
           lastErr = e; res = null;
           if (!(tryOrder.length > 1 && pr === "anthropic")) break;
         }
+      }
+      if (res && !res.ok && res.status === 400 && (opts.think || opts.web)) {
+        let em = ""; try { em = (await res.clone().json()).error?.message || ""; } catch (_) {}
+        if (/think|budget|tool|search/i.test(em)) { toast("Máy chủ chưa hỗ trợ suy nghĩ sâu/tìm web, gửi lại bản thường"); opts.think = 0; opts.web = false; res = await callApi(usedPr, base, apiKey, model, official, abortCtl.signal, opts); }
+      }
+      if (res && !res.ok && [400, 404].includes(res.status) && model !== selModel) {
+        toast("Model nhanh không dùng được ở máy chủ này, đổi về model đang chọn"); model = selModel;
+        res = await callApi(usedPr, base, apiKey, model, official, abortCtl.signal, opts);
       }
       if (!res) throw new Error("Không kết nối được tới máy chủ. Kiểm tra Base URL, hoặc máy chủ chưa cho phép gọi từ trình duyệt (CORS)." + (lastErr ? " [" + lastErr.message + "]" : ""));
       if (!res.ok) {
@@ -1068,13 +1135,18 @@
             if (!raw || raw === "[DONE]") continue;
             let ev; try { ev = JSON.parse(raw); } catch (_) { continue; }
             if (ev.type === "message_start") { const u = ev.message?.usage || {}; cacheRead = u.cache_read_input_tokens || 0; inTok = (u.input_tokens || 0) + cacheRead + (u.cache_creation_input_tokens || 0); }
-            else if (ev.type === "content_block_delta" && ev.delta?.text) { text += ev.delta.text; body.innerHTML = md(text); scrollDown(); }
+            else if (ev.type === "content_block_start") onBlock(ev.content_block);
+            else if (ev.type === "content_block_delta" && ev.delta?.type === "thinking_delta") addThought(ev.delta.thinking || "");
+            else if (ev.type === "content_block_delta" && ev.delta?.type === "input_json_delta") ui.jbuf += ev.delta.partial_json || "";
+            else if (ev.type === "content_block_stop") onStop();
+            else if (ev.type === "content_block_delta" && ev.delta?.text) { firstText(); text += ev.delta.text; body.innerHTML = md(text); scrollDown(); }
             else if (ev.type === "message_delta") { outTok = ev.usage?.output_tokens ?? outTok; if (ev.delta?.stop_reason) stopReason = ev.delta.stop_reason; }
             else if (ev.type === "error") throw new Error(ev.error?.message || "Lỗi stream");
             else if (ev.choices) {
               if (ev.choices[0]?.finish_reason) stopReason = ev.choices[0].finish_reason;
+              const rc = ev.choices[0]?.delta?.reasoning_content; if (rc) addThought(rc);
               const d = ev.choices[0]?.delta?.content;
-              if (d) { text += d; body.innerHTML = md(text); scrollDown(); }
+              if (d) { firstText(); text += d; body.innerHTML = md(text); scrollDown(); }
             }
             if (ev.usage && ev.choices !== undefined) { inTok = ev.usage.prompt_tokens ?? inTok; outTok = ev.usage.completion_tokens ?? outTok; }
           }
@@ -1089,15 +1161,18 @@
       }
     }
     body.classList.remove("typing");
+    setStat(null); closeThink(); if (ui.think && !ui.think.querySelector(".tt").textContent) ui.think.remove();
     setBusy(false); abortCtl = null;
 
     if (failed) {
       if (!redoRec) messages.pop();
-      lastFail = { prompt, files, rec: redoRec };
+      lastFail = { prompt, files, rec: redoRec }; bgFail();
       body.querySelector(".err")?.insertAdjacentHTML("beforeend", ' <button type="button" class="retry" data-retry>Thử lại</button>');
       return;
     }
+    text = applyMem(text);
     if (!text) text = "Không có nội dung trả về.";
+    if (ui.src.length) text += "\n\n**Nguồn:**\n" + ui.src.slice(0, 6).map(s => "- [" + String(s.title).replace(/[\[\]]/g, "") + "](" + s.url.replace(/\)/g, "%29") + ")").join("\n");
     body.innerHTML = md(text);
     messages.push({ role: "assistant", content: text });
 
@@ -1109,7 +1184,7 @@
     body.dataset.cut = (stopReason === "max_tokens" || stopReason === "length") ? "1" : "";
     addFoot(body, total);
     if (cacheRead) body.parentElement.querySelector(".msg-foot")?.insertAdjacentHTML("beforeend", `<span title="Token đọc từ cache, rẻ hơn khoảng 90%">⚡ cache ${cacheRead.toLocaleString()}</span>`);
-    postRender();
+    postRender(); autoArt(text); bgDone(text);
 
     if (currentUser) {
       try {
@@ -1183,7 +1258,7 @@
       return `<div class="filecard" data-name="${esc(name)}" data-c="${encodeURIComponent(code)}"><span class="fi">${esc(extOf(name).slice(0, 4).toUpperCase() || "FILE")}</span><span class="fn">${esc(name)}</span><span class="fs">${(code.length / 1024).toFixed(1)} KB</span><button type="button" data-dl>Tải xuống</button></div>`;
     }
     const l = lang.split(/\s/)[0];
-    return `<pre><div class="codebar"><span>${esc(l)}</span><span>${l.toLowerCase() === "html" ? '<button type="button" data-run>Chạy thử</button>' : ""}<button type="button" data-sv>Tải</button><button type="button" data-cp>Sao chép</button></span></div><code${l ? ` class="language-${esc(l)}"` : ""}>${esc(code)}</code></pre>`;
+    return `<pre><div class="codebar"><span>${esc(l)}</span><span>${l.toLowerCase() === "html" ? '<button type="button" data-run>Chạy thử</button>' : ""}${["html", "svg", "markdown", "md"].includes(l.toLowerCase()) ? '<button type="button" data-art>Mở bên cạnh</button>' : ""}<button type="button" data-sv>Tải</button><button type="button" data-cp>Sao chép</button></span></div><code${l ? ` class="language-${esc(l)}"` : ""}>${esc(code)}</code></pre>`;
   }
   async function hl(root) {
     const els = [...root.querySelectorAll("pre code:not(.hljs)")];
@@ -1457,6 +1532,8 @@
     if (sv) { const pre = sv.closest("pre"), ex = LANG_EXT[pre.querySelector(".codebar span").textContent.toLowerCase()] || "txt"; saveBlob("code." + ex, new Blob([pre.querySelector("code").innerText], { type: "text/plain;charset=utf-8" })); return; }
     const run = t.closest("[data-run]");
     if (run) { openRun(run.closest("pre").querySelector("code").innerText); return; }
+    const am = t.closest("[data-art]");
+    if (am) { const pre = am.closest("pre"); openArt(pre.querySelector(".codebar span").textContent, pre.querySelector("code").innerText); return; }
     if (t.closest("[data-regen]")) return regen();
     if (t.closest("[data-edit]")) return editLast();
     if (t.closest("[data-cont]")) { if (!busy) { await ask("Viết tiếp đúng chỗ đang dở, đừng lặp lại phần đã viết.", []); } return; }
@@ -1467,6 +1544,176 @@
       else { th.lastElementChild?.remove(); th.lastElementChild?.remove(); ask(f.prompt, f.files); }
     }
   });
+  /* ===== Tìm web · Suy nghĩ sâu · Artifact · Bộ nhớ ===== */
+  const S_WEB = "bacgiap_web_v1", S_THINK = "bacgiap_think_v1", S_MEM = "bacgiap_mem_v1", S_MEMON = "bacgiap_memon_v1";
+
+  // Làm sạch dấu hiệu bộ nhớ khỏi nội dung hiển thị (kể cả khi đang stream dở)
+  function clean(t) {
+    return String(t).replace(/\[\[\s*(?:nhớ|quên)\s*:[^\]]*\]\]/gi, "").replace(/\[\[[^\]]{0,200}$/, "");
+  }
+
+  // --- Suy nghĩ + tìm web ---
+  let webOn = localStorage.getItem(S_WEB) === "1";
+  const THINK_LV = [0, 4000, 10000], THINK_NAME = ["tắt", "vừa", "sâu"];
+  let thinkLv = Math.max(0, THINK_LV.indexOf(Number(localStorage.getItem(S_THINK)) || 0));
+  function paintTgl() {
+    $("webBtn").classList.toggle("on", webOn); $("thinkBtn").classList.toggle("on", thinkLv > 0);
+    $("thinkBtn").textContent = "Suy nghĩ: " + THINK_NAME[thinkLv];
+  }
+  $("webBtn").onclick = () => { webOn = !webOn; localStorage.setItem(S_WEB, webOn ? "1" : "0"); paintTgl(); if (webOn && localStorage.getItem(S.PROTO) === "openai") toast("Tìm web cần giao thức Anthropic"); };
+  $("thinkBtn").onclick = () => { thinkLv = (thinkLv + 1) % 3; localStorage.setItem(S_THINK, String(THINK_LV[thinkLv])); paintTgl(); };
+  paintTgl();
+
+  // --- Artifact ---
+  const ART = " Khi cháu nhờ làm trang web, app, game, công cụ hoặc hình minh họa: viết MỘT file HTML hoàn chỉnh, tự chứa (CSS và JS nội tuyến, không dùng localStorage, không gọi API ngoài) trong một khối ```html; hình vector thì dùng khối ```svg; tài liệu dài thì dùng khối ```markdown. Web sẽ hiện bản xem trước bên cạnh khung chat. Khi sửa thì vẫn làm theo quy tắc code ở trên.";
+  let art = null;
+  const artKind = l => { l = String(l).toLowerCase().trim().split(/\s/)[0]; return l === "html" ? "html" : l === "svg" ? "svg" : (l === "markdown" || l === "md") ? "md" : "code"; };
+  window.openArt = (lang, code) => {
+    const k = artKind(lang);
+    art = { k, code, lang, view: k === "code" ? "code" : "view" };
+    $("artTitle").textContent = { html: "Trang web", svg: "Hình SVG", md: "Tài liệu", code: lang || "Code" }[k];
+    $("tabView").hidden = $("tabCode").hidden = k === "code";
+    renderArt(); document.querySelector(".app").classList.add("art-open");
+  };
+  function renderArt() {
+    if (!art) return;
+    const b = $("artBody"); b.innerHTML = "";
+    $("tabView").classList.toggle("on", art.view === "view"); $("tabCode").classList.toggle("on", art.view === "code");
+    if (art.view === "view") {
+      if (art.k === "md") { const d = document.createElement("div"); d.className = "artmd"; d.innerHTML = md(art.code); b.appendChild(d); hl(d); }
+      else {
+        const f = document.createElement("iframe");
+        f.setAttribute("sandbox", "allow-scripts allow-forms allow-modals allow-popups");
+        f.srcdoc = art.k === "svg" ? '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;display:grid;place-items:center;min-height:100vh;background:#fff">' + art.code + "</body>" : art.code;
+        b.appendChild(f);
+      }
+    } else {
+      const pre = document.createElement("pre"); pre.className = "artcode"; pre.textContent = art.code; b.appendChild(pre);
+    }
+  }
+  function closeArt() { art = null; $("artBody").innerHTML = ""; document.querySelector(".app").classList.remove("art-open"); }
+  $("artPanel").addEventListener("click", e => {
+    const t = e.target;
+    if (t.closest("[data-close]")) return closeArt();
+    const v = t.closest("[data-v]"); if (v && art) { art.view = v.dataset.v; return renderArt(); }
+    if (!art) return;
+    if (t.closest("[data-acp]")) navigator.clipboard.writeText(art.code).then(() => toast("Đã sao chép"));
+    if (t.closest("[data-asv]")) {
+      const ex = art.k === "md" ? "md" : art.k === "html" ? "html" : art.k === "svg" ? "svg" : (LANG_EXT[String(art.lang).toLowerCase()] || "txt");
+      saveBlob("bac-giap." + ex, new Blob([art.code], { type: "text/plain;charset=utf-8" }));
+    }
+  });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && art) closeArt(); });
+  function autoArt(text) {
+    if (window.innerWidth < 900) return;
+    const re = /```(html|svg|markdown|md)[^\n]*\n([\s\S]*?)```/gi; let m, last = null;
+    while ((m = re.exec(text))) last = m;
+    if (last && last[2].length > (/^(html|svg)$/i.test(last[1]) ? 400 : 1500)) openArt(last[1], last[2].replace(/\n$/, ""));
+  }
+
+  // --- Bộ nhớ ---
+  let mem = [], memOn = localStorage.getItem(S_MEMON) !== "0";
+  try { mem = JSON.parse(localStorage.getItem(S_MEM) || "[]"); if (!Array.isArray(mem)) mem = []; } catch (_) { mem = []; }
+  const BAD_MEM = /mật khẩu|password|passwd|\b\d{9,}\b|cccd|cmnd|số thẻ|\botp\b|api[ _-]?key|sk-/i;
+  function memPrompt() {
+    if (!memOn) return "";
+    return " BỘ NHỚ DÀI HẠN: Khi cháu nói ra điều bền vững đáng nhớ (tên, nghề, dự án, sở thích, cách trả lời mong muốn), thêm ở CUỐI câu trả lời một dòng riêng dạng [[nhớ: nội dung ngắn gọn]] (mỗi ý một dòng; chỉ ghi điều cháu thực sự đã nói, không suy đoán). Khi cháu bảo quên điều gì, thêm [[quên: từ khóa]]. Không ghi nhớ thông tin nhạy cảm (sức khỏe, tài chính, chính trị, tôn giáo, giấy tờ tùy thân, mật khẩu) trừ khi cháu yêu cầu rõ ràng. Đừng nhắc tới việc đang dùng bộ nhớ; chỉ dùng điều đã nhớ khi nó làm câu trả lời tốt hơn."
+      + (mem.length ? " Điều đã nhớ về cháu:\n" + mem.map(x => "- " + x).join("\n") : "");
+  }
+  async function memUrl() {
+    const token = await currentUser.getIdToken();
+    return `${firebaseConfig.databaseURL}/ai_secrets/${currentUser.uid}/memory.json?auth=${encodeURIComponent(token)}`;
+  }
+  let memTimer;
+  function saveMem() {
+    localStorage.setItem(S_MEM, JSON.stringify(mem)); renderMem();
+    if (!currentUser) return;
+    clearTimeout(memTimer);
+    memTimer = setTimeout(async () => {
+      try { await fetch(await memUrl(), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(mem) }); } catch (_) {}
+    }, 600);
+  }
+  async function loadMem() {
+    try {
+      const r = await fetch(await memUrl()); if (!r.ok) return;
+      const c = await r.json();
+      const arr = Array.isArray(c) ? c : (c && typeof c === "object" ? Object.values(c) : null);
+      if (arr) { mem = arr.filter(x => typeof x === "string"); localStorage.setItem(S_MEM, JSON.stringify(mem)); renderMem(); }
+      else if (mem.length) saveMem();
+    } catch (_) {}
+  }
+  function applyMem(text) {
+    const t = String(text).normalize("NFC");
+    if (memOn) {
+      let added = 0, removed = 0;
+      for (const m of t.matchAll(/\[\[\s*nhớ\s*:\s*([^\]]+?)\s*\]\]/gi)) {
+        const v = m[1].trim().slice(0, 200);
+        if (v && !BAD_MEM.test(v) && !mem.some(x => x.toLowerCase() === v.toLowerCase())) { mem.push(v); added++; }
+      }
+      for (const m of t.matchAll(/\[\[\s*quên\s*:\s*([^\]]+?)\s*\]\]/gi)) {
+        const k = m[1].trim().toLowerCase();
+        if (k) { const n = mem.length; mem = mem.filter(x => !x.toLowerCase().includes(k)); removed += n - mem.length; }
+      }
+      if (mem.length > 40) mem = mem.slice(-40);
+      if (added || removed) { saveMem(); toast(added ? "Đã ghi nhớ " + added + " điều mới" : "Đã xoá khỏi bộ nhớ"); }
+    }
+    return clean(t).replace(/\n{3,}/g, "\n\n").trim();
+  }
+  function renderMem() {
+    const el = $("memList"); if (!el) return;
+    el.innerHTML = mem.length ? mem.map((x, i) => `<div class="memit"><span>${esc(x)}</span><button type="button" data-mi="${i}" aria-label="Xoá">×</button></div>`).join("") : '<div class="status">Chưa nhớ điều gì.</div>';
+  }
+  $("memList").addEventListener("click", e => { const b = e.target.closest("[data-mi]"); if (b) { mem.splice(Number(b.dataset.mi), 1); saveMem(); } });
+  $("memOn").checked = memOn;
+  $("memOn").addEventListener("change", () => { memOn = $("memOn").checked; localStorage.setItem(S_MEMON, memOn ? "1" : "0"); });
+  window.addMem = () => {
+    const v = $("memNew").value.trim().slice(0, 200); if (!v) return;
+    if (BAD_MEM.test(v)) { toast("Không lưu mật khẩu/số giấy tờ vào bộ nhớ"); return; }
+    mem.push(v); $("memNew").value = ""; saveMem();
+  };
+  window.clearMem = () => { if (mem.length && confirm("Xoá toàn bộ bộ nhớ?")) { mem = []; saveMem(); } };
+  renderMem();
+
+  /* ===== Chạy nền ===== */
+  const S_BG = "bacgiap_bg_v1", baseTitle = document.title;
+  let bgOn = localStorage.getItem(S_BG) !== "0", wl = null, pendingRetry = false;
+  const paintBg = () => $("bgBtn").classList.toggle("on", bgOn);
+  async function bgLock(on) {
+    try {
+      if (on && bgOn && "wakeLock" in navigator && !wl) { wl = await navigator.wakeLock.request("screen"); wl.addEventListener("release", () => { wl = null; }); }
+      else if (!on && wl) { await wl.release(); wl = null; }
+    } catch (_) {}
+  }
+  function bgDone(text) {
+    try {
+      if (!bgOn || !document.hidden) return;
+      document.title = "✔ " + baseTitle;
+      if ("Notification" in window && Notification.permission === "granted") new Notification("Bác Giáp đã trả lời xong", { body: String(text).replace(/[`#*>\-]/g, "").slice(0, 120), tag: "bacgiap" });
+    } catch (_) {}
+  }
+  function bgFail() { try { if (bgOn && document.hidden) pendingRetry = true; } catch (_) {} }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    document.title = baseTitle;
+    if (busy) bgLock(true);
+    if (pendingRetry && !busy && lastFail) { pendingRetry = false; document.querySelector("[data-retry]")?.click(); }
+  });
+  $("bgBtn").onclick = async () => {
+    bgOn = !bgOn; localStorage.setItem(S_BG, bgOn ? "1" : "0"); paintBg();
+    if (!bgOn) { bgLock(false); return; }
+    if (busy) bgLock(true);
+    if ("Notification" in window && Notification.permission === "default") { try { await Notification.requestPermission(); } catch (_) {} }
+    if ("Notification" in window && Notification.permission === "denied") toast("Chưa bật thông báo trình duyệt, bác vẫn đổi tiêu đề tab khi xong");
+  };
+  paintBg();
+
+  /* ===== Chế độ nhanh ===== */
+  const STD_MODELS = ["claude-fable-5-2", "claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"];
+  let fastOn = localStorage.getItem("bacgiap_fast_v1") !== "0";
+  const outMax = () => fastOn ? Math.min(maxTok(), 3000) : maxTok();
+  $("fastBtn").onclick = () => { fastOn = !fastOn; localStorage.setItem("bacgiap_fast_v1", fastOn ? "1" : "0"); $("fastBtn").classList.toggle("on", fastOn); toast(fastOn ? "Chế độ nhanh: bật" : "Chế độ nhanh: tắt (dùng đúng model đã chọn)"); };
+  $("fastBtn").classList.toggle("on", fastOn);
+
   $("lenSelect").value = String(maxTok());
   $("convSearch").addEventListener("input", renderConvList);
   $("chat").addEventListener("scroll", () => { const c = $("chat"); $("toBottom").classList.toggle("show", c.scrollHeight - c.scrollTop - c.clientHeight > 240); });
@@ -1478,7 +1725,7 @@
       $("authStatus").textContent = `Đã đăng nhập: ${user.email}`;
       $("userName").textContent = user.email;
       $("avatar").textContent = (user.email || "?")[0].toUpperCase();
-      loadHistory();
+      loadHistory(); loadMem();
       loadCloudKey().then(() => refreshQuota(false));
     } else {
       $("authStatus").textContent = "Chưa đăng nhập.";
