@@ -1,365 +1,411 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>8 Ball Pool AI Auto Detect (Fixed)</title>
-<script async src="https://docs.opencv.org/4.9.0/opencv.js"></script>
-<style>
-*{box-sizing:border-box}
-body{ margin:0;background:#101318;color:white;font-family:Arial,sans-serif;text-align:center;}
-h2{color:#f39c12;margin:14px 5px}
-.controls{ display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:10px;}
-button{ border:0;border-radius:7px;padding:11px 15px;font-weight:bold;cursor:pointer;color:white;background:#34495e;}
-button:disabled{opacity:.4}
-#start{background:#27ae60}
-#aim{background:#e74c3c}
-#calib{background:#2980b9}
-#container{ position:relative;width:96%;max-width:1400px;margin:auto;border:2px solid #444;background:#000;border-radius:8px;overflow:hidden;}
-canvas{display:block;width:100%;height:auto}
-#video{display:none}
-#status{ margin:12px auto;padding:12px;width:95%;max-width:800px;background:#222;border:1px solid #444;border-radius:8px;color:#f1c40f;}
-.info{ display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:10px;font-size:13px;color:#ccc}
-.info span{background:#222;padding:7px;border-radius:5px}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gemini + Firebase Auth + Token + History</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 820px; margin: 24px auto; padding: 0 16px; line-height: 1.5; }
+    .box { border: 1px solid #ddd; border-radius: 8px; padding: 14px; margin-bottom: 16px; background: #fafafa; }
+    label { display: block; font-weight: 600; margin-top: 8px; }
+    input, textarea, select, button { width: 100%; margin: 6px 0; padding: 9px; box-sizing: border-box; border-radius: 6px; border: 1px solid #bbb; }
+    textarea { min-height: 90px; }
+    button { background: #1a73e8; color: #fff; border: none; font-weight: 600; cursor: pointer; }
+    button:hover { background: #1558b0; }
+    button.secondary { background: #5f6368; }
+    button.danger { background: #c5221f; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .row > * { flex: 1; min-width: 180px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 10px; }
+    .stat-card { background: #fff; border: 1px solid #e0e0e0; border-radius: 6px; padding: 10px; }
+    .stat-label { font-size: 12px; color: #555; }
+    .stat-val { font-size: 18px; font-weight: 700; margin-top: 4px; }
+    pre.reply { background: #fff; border: 1px solid #ddd; padding: 12px; white-space: pre-wrap; border-radius: 6px; min-height: 60px; }
+    .history-item { background: #fff; border: 1px solid #e0e0e0; border-radius: 6px; padding: 10px; margin-bottom: 10px; }
+    .history-meta { font-size: 12px; color: #666; margin-bottom: 6px; }
+    .status { font-size: 13px; color: #0b57d0; margin-top: 6px; }
+  </style>
 </head>
 <body>
+  <h2>AI Cá Nhân — Auth + Token Meter + Lịch Sử</h2>
 
-<h2>🎱 8 BALL POOL – AI AUTO DETECT</h2>
+  <!-- 1. Đăng nhập & Lưu mật khẩu -->
+  <div class="box">
+    <h3>1. Đăng nhập Firebase Auth (UID: FIyMKJBqFXPG4A6kZ1y3y6KKot52)</h3>
+    <div class="row">
+      <div>
+        <label>Email đăng nhập:</label>
+        <input id="emailInput" type="email" placeholder="email@example.com" />
+      </div>
+      <div>
+        <label>Mật khẩu (lưu cục bộ trên máy cá nhân):</label>
+        <input id="passwordInput" type="password" placeholder="Nhập mật khẩu..." />
+      </div>
+    </div>
+    <label style="display:flex; align-items:center; gap:8px; font-weight:normal;">
+      <input id="rememberLoginCheckbox" type="checkbox" style="width:auto; margin:0;" checked />
+      Tự lưu email & mật khẩu trên trình duyệt này
+    </label>
+    <div class="row">
+      <button onclick="loginUser()">Đăng nhập & Lưu</button>
+      <button class="secondary" onclick="logoutUser()">Đăng xuất</button>
+      <button class="danger" onclick="clearSavedAuth()">Xóa mật khẩu đã lưu</button>
+    </div>
+    <div id="authStatus" class="status">Trạng thái: Chưa đăng nhập.</div>
+  </div>
 
-<div class="controls">
- <button id="start">1. Chọn cửa sổ game</button>
- <button id="calib" disabled>2. Hiệu chỉnh (Click 6 lỗ)</button>
- <button id="aim" disabled>3. Bật AI ngắm</button>
- <button id="reset">Làm mới</button>
-</div>
+  <!-- 2. Lưu Gemini API Key & Cấu hình hạn mức token -->
+  <div class="box">
+    <h3>2. Gemini API Key & Hạn mức Token</h3>
+    <div class="row">
+      <div>
+        <label>Gemini API Key (tự lưu localStorage):</label>
+        <input id="apiKeyInput" type="password" placeholder="Dán Gemini API Key..." />
+      </div>
+      <div>
+        <label>Model Gemini:</label>
+        <select id="modelSelect">
+          <option value="gemini-2.5-flash" selected>gemini-2.5-flash</option>
+          <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label>Ngân sách Token theo dõi (ước tính):</label>
+        <input id="tokenBudgetInput" type="number" value="100000" min="1000" step="1000" />
+      </div>
+      <div style="display:flex; align-items:flex-end;">
+        <button onclick="saveSettings()">Lưu API Key & Ngân sách</button>
+      </div>
+    </div>
 
-<div id="container">
- <video id="video" autoplay muted playsinline></video>
- <canvas id="canvas"></canvas>
-</div>
+    <div class="stats">
+      <div class="stat-card">
+        <div class="stat-label">Token lần gọi gần nhất</div>
+        <div id="lastTokensVal" class="stat-val">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Tổng Token đã dùng (theo dõi)</div>
+        <div id="usedTokensVal" class="stat-val">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Token còn lại (ước tính)</div>
+        <div id="remTokensVal" class="stat-val">100,000</div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:8px;">
+      <button class="secondary" onclick="resetTokenCounter()">Reset bộ đếm token đã dùng</button>
+    </div>
+  </div>
 
-<div class="info">
- <span id="cv">OpenCV: Đang tải...</span>
- <span id="balls">Bi: 0</span>
- <span id="fps">AI: Chờ</span>
-</div>
+  <!-- 3. Chat & Lưu lịch sử -->
+  <div class="box">
+    <h3>3. Gửi câu hỏi</h3>
+    <label>Prompt:</label>
+    <textarea id="promptInput" placeholder="Nhập câu hỏi cho AI..."></textarea>
+    <button onclick="sendPrompt()">Gửi AI & Lưu lịch sử</button>
+    <h4>Phản hồi hiện tại:</h4>
+    <pre id="replyBox" class="reply">Chưa có phản hồi.</pre>
+  </div>
 
-<div id="status">Chọn cửa sổ game để bắt đầu.</div>
+  <!-- 4. Lịch sử trò chuyện -->
+  <div class="box">
+    <div class="row" style="align-items:center;">
+      <h3 style="margin:0;">4. Lịch sử trò chuyện</h3>
+      <div style="text-align:right;">
+        <button class="secondary" style="width:auto;" onclick="loadHistory()">Tải lại lịch sử</button>
+        <button class="danger" style="width:auto;" onclick="clearHistory()">Xóa lịch sử</button>
+      </div>
+    </div>
+    <div id="historyList" style="margin-top:12px;">Chưa tải lịch sử.</div>
+  </div>
 
-<script>
-const video=document.getElementById("video");
-const canvas=document.getElementById("canvas");
-const ctx=canvas.getContext("2d");
-const statusBox=document.getElementById("status");
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
-const startBtn=document.getElementById("start");
-const calibBtn=document.getElementById("calib");
-const aimBtn=document.getElementById("aim");
+    const firebaseConfig = {
+      apiKey: "AIzaSyDy1HmDb_X5UwwsIwS8HYPhiX31BZ3fnw8",
+      authDomain: "api36-ffdd3.firebaseapp.com",
+      databaseURL: "https://api36-ffdd3-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "api36-ffdd3",
+      storageBucket: "api36-ffdd3.firebasestorage.app",
+      messagingSenderId: "549594888546",
+      appId: "1:549594888546:web:5dd7aaa9b99256400f143b",
+      measurementId: "G-GW2VLCD4EB"
+    };
 
-const off=document.createElement("canvas");
-const offCtx=off.getContext("2d");
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
 
-let stream=null;
-let cvReady=false;
-let running=false;
-let aiming=false;
-let calibrating=false;
-let lastProcess=0;
+    const STORAGE = {
+      API_KEY: "gemini_api_key_v1",
+      MODEL: "gemini_model_v1",
+      AUTH_CRED: "firebase_saved_cred_v1",
+      TOKEN_BUDGET: "gemini_token_budget_v1",
+      TOKEN_USED: "gemini_token_used_v1",
+      TOKEN_LAST: "gemini_token_last_v1"
+    };
 
-let pockets=[]; // Mảng chứa 6 lỗ
-let balls=[];
-let selectedTarget=null;
-let cueBall=null;
-let obstacles=[];
+    let currentUser = null;
 
-let frameCount=0;
-let lastFPS=0;
+    function updateTokenUI() {
+      const budget = Number(localStorage.getItem(STORAGE.TOKEN_BUDGET) || 100000);
+      const used = Number(localStorage.getItem(STORAGE.TOKEN_USED) || 0);
+      const last = Number(localStorage.getItem(STORAGE.TOKEN_LAST) || 0);
+      const remaining = Math.max(0, budget - used);
 
-const COLORS={
- cue:"#2ecc71",
- target:"#e74c3c",
- yellow:"#f1c40f",
- path:"#3498db",
- ghost:"#ffffff",
- obstacle:"#ff8c00"
-};
+      document.getElementById("tokenBudgetInput").value = budget;
+      document.getElementById("lastTokensVal").textContent = last.toLocaleString();
+      document.getElementById("usedTokensVal").textContent = used.toLocaleString();
+      document.getElementById("remTokensVal").textContent = remaining.toLocaleString();
+    }
 
-function status(text,color="#f1c40f"){
- statusBox.textContent=text;
- statusBox.style.color=color;
-}
+    function initFromStorage() {
+      const apiKey = localStorage.getItem(STORAGE.API_KEY) || "";
+      const model = localStorage.getItem(STORAGE.MODEL) || "gemini-2.5-flash";
+      document.getElementById("apiKeyInput").value = apiKey;
+      document.getElementById("modelSelect").value = model;
 
-// OpenCV initialization
-function checkCV(){
- if(typeof cv==="undefined"){ setTimeout(checkCV,300); return; }
- if(cv.Mat){ readyCV(); }else{ cv.onRuntimeInitialized=readyCV; }
-}
-function readyCV(){
- cvReady=true;
- document.getElementById("cv").textContent="OpenCV: Sẵn sàng";
- document.getElementById("cv").style.color="#2ecc71";
- status("OpenCV đã sẵn sàng. Hãy chọn cửa sổ game.");
-}
-checkCV();
+      const savedCredRaw = localStorage.getItem(STORAGE.AUTH_CRED);
+      if (savedCredRaw) {
+        try {
+          const cred = JSON.parse(savedCredRaw);
+          document.getElementById("emailInput").value = cred.email || "";
+          document.getElementById("passwordInput").value = cred.password || "";
+          document.getElementById("rememberLoginCheckbox").checked = true;
+        } catch (_) {}
+      }
+      updateTokenUI();
+    }
 
-// Start screen capture
-startBtn.onclick=async()=>{
- try{
-  stream=await navigator.mediaDevices.getDisplayMedia({ video:{frameRate:60}, audio:false });
-  video.srcObject=stream;
-  await video.play();
+    window.saveSettings = function () {
+      const apiKey = document.getElementById("apiKeyInput").value.trim();
+      const model = document.getElementById("modelSelect").value;
+      const budget = Math.max(100, Number(document.getElementById("tokenBudgetInput").value || 100000));
 
-  video.onloadedmetadata=()=>{
-   canvas.width=video.videoWidth;
-   canvas.height=video.videoHeight;
-   off.width=video.videoWidth;
-   off.height=video.videoHeight;
+      localStorage.setItem(STORAGE.API_KEY, apiKey);
+      localStorage.setItem(STORAGE.MODEL, model);
+      localStorage.setItem(STORAGE.TOKEN_BUDGET, String(budget));
+      updateTokenUI();
+      alert("Đã lưu API Key, model và ngân sách token.");
+    };
 
-   startBtn.disabled=true;
-   calibBtn.disabled=false;
-   running=true;
-   status("Đã kết nối. Hãy click 6 lỗ hoặc bật AI luôn.");
-   requestAnimationFrame(loop);
-  };
+    window.resetTokenCounter = function () {
+      localStorage.setItem(STORAGE.TOKEN_USED, "0");
+      localStorage.setItem(STORAGE.TOKEN_LAST, "0");
+      updateTokenUI();
+    };
 
-  stream.getVideoTracks()[0].onended=()=>{ location.reload(); };
- }catch(e){
-  status("Lỗi: "+e.message,"#e74c3c");
- }
-};
+    window.clearSavedAuth = function () {
+      localStorage.removeItem(STORAGE.AUTH_CRED);
+      document.getElementById("passwordInput").value = "";
+      alert("Đã xóa thông tin đăng nhập lưu trên trình duyệt.");
+    };
 
-document.getElementById("reset").onclick=()=>{ location.reload(); };
+    window.loginUser = async function () {
+      const email = document.getElementById("emailInput").value.trim();
+      const password = document.getElementById("passwordInput").value;
+      const remember = document.getElementById("rememberLoginCheckbox").checked;
 
-// Manual Calibration (Click 6 lỗ)
-calibBtn.onclick=()=>{
- calibrating=true;
- pockets=[];
- status("Click lần lượt 6 lỗ trên bàn bida (bất kỳ thứ tự).");
-};
+      if (!email || !password) {
+        alert("Vui lòng nhập đầy đủ email và mật khẩu.");
+        return;
+      }
 
-canvas.addEventListener("click",e=>{
- if(!calibrating)return;
- const r=canvas.getBoundingClientRect();
- const x=(e.clientX-r.left)*canvas.width/r.width;
- const y=(e.clientY-r.top)*canvas.height/r.height;
- pockets.push({x,y});
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+        if (remember) {
+          localStorage.setItem(STORAGE.AUTH_CRED, JSON.stringify({ email, password }));
+        } else {
+          localStorage.removeItem(STORAGE.AUTH_CRED);
+        }
+      } catch (err) {
+        document.getElementById("authStatus").textContent = "Lỗi đăng nhập: " + err.message;
+      }
+    };
 
- if(pockets.length===6){
-  calibrating=false;
-  aimBtn.disabled = false;
-  status("Đã chọn đủ 6 lỗ! Bấm Bật AI Ngắm.","#2ecc71");
- }else{
-  status("Đã chọn "+pockets.length+"/6 lỗ.");
- }
-});
+    window.logoutUser = async function () {
+      await signOut(auth);
+    };
 
-aimBtn.onclick=()=>{
- aiming=!aiming;
- aimBtn.textContent=aiming?"Tắt AI ngắm":"3. Bật AI ngắm";
- status(aiming?"AI đang tính đường ngắm...":"Đã tắt AI.");
-};
+    async function getAuthQueryParam() {
+      if (!currentUser) return "";
+      const idToken = await currentUser.getIdToken();
+      return `?auth=${encodeURIComponent(idToken)}`;
+    }
 
-// Main loop
-function loop(){
- if(!running)return;
- if(video.readyState>=2){
-  ctx.drawImage(video,0,0,canvas.width,canvas.height);
-  frameCount++;
-  const now=performance.now();
-  if(now-lastFPS>=1000){
-   document.getElementById("fps").textContent="AI: "+frameCount+" FPS";
-   frameCount=0;
-   lastFPS=now;
-  }
-  // Xử lý AI mỗi 100ms để đỡ lag
-  if(cvReady && now-lastProcess>100){
-   lastProcess=now;
-   try{ processFrame(); }catch(e){ console.error(e); }
-  }
-  drawOverlay();
- }
- requestAnimationFrame(loop);
-}
+    window.loadHistory = async function () {
+      const historyList = document.getElementById("historyList");
+      if (!currentUser) {
+        historyList.textContent = "Vui lòng đăng nhập để xem lịch sử trò chuyện.";
+        return;
+      }
 
-function dist(a,b){ return Math.hypot(a.x-b.x,a.y-b.y); }
+      historyList.textContent = "Đang tải lịch sử...";
+      try {
+        const authQuery = await getAuthQueryParam();
+        const url = `${firebaseConfig.databaseURL}/ai_logs/${currentUser.uid}.json${authQuery}`;
+        const res = await fetch(url);
+        const data = await res.json();
 
-// Detect balls
-function detectBalls(src){
- balls=[]; cueBall=null; obstacles=[]; selectedTarget=null;
+        if (!res.ok) {
+          historyList.textContent = "Không tải được lịch sử: " + (data?.error || res.status);
+          return;
+        }
+        if (!data) {
+          historyList.textContent = "Chưa có tin nhắn nào trong lịch sử.";
+          return;
+        }
 
- let gray=new cv.Mat();
- let circles=new cv.Mat();
+        const items = Object.entries(data)
+          .map(([id, val]) => ({ id, ...val }))
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
- try{
-  cv.cvtColor(src,gray,cv.COLOR_RGBA2GRAY);
-  cv.GaussianBlur(gray,gray,new cv.Size(9,9),2,2);
+        historyList.innerHTML = items.map(item => `
+          <div class="history-item">
+            <div class="history-meta">
+              ${new Date(item.createdAt || Date.now()).toLocaleString("vi-VN")} • Token: ${item.totalTokens ?? "?"}
+            </div>
+            <div><strong>Bạn:</strong> ${escapeHtml(item.prompt || "")}</div>
+            <div style="margin-top:6px;"><strong>AI:</strong> ${escapeHtml(item.reply || "")}</div>
+          </div>
+        `).join("");
+      } catch (err) {
+        historyList.textContent = "Lỗi tải lịch sử: " + err.message;
+      }
+    };
 
-  // Thuật toán tìm bóng: Chỉnh thông số cho ảnh mờ
-  let minR=Math.max(5,Math.round(canvas.width/90));
-  let maxR=Math.max(minR+2,Math.round(canvas.width/30));
+    window.clearHistory = async function () {
+      if (!currentUser) {
+        alert("Bạn chưa đăng nhập.");
+        return;
+      }
+      if (!confirm("Xóa toàn bộ lịch sử trò chuyện trên Firebase?")) return;
 
-  cv.HoughCircles(
-   gray,circles,cv.HOUGH_GRADIENT,
-   1.2, minR*2, 100, 25, // Hạ param2 từ 28 xuống 25 để dễ bắt bóng hơn
-   minR, maxR
-  );
+      try {
+        const authQuery = await getAuthQueryParam();
+        const url = `${firebaseConfig.databaseURL}/ai_logs/${currentUser.uid}.json${authQuery}`;
+        const res = await fetch(url, { method: "DELETE" });
+        if (!res.ok) {
+          alert("Không xóa được lịch sử (kiểm tra Rules).");
+          return;
+        }
+        loadHistory();
+      } catch (err) {
+        alert("Lỗi xóa lịch sử: " + err.message);
+      }
+    };
 
-  let hsv=new cv.Mat();
-  cv.cvtColor(src,hsv,cv.COLOR_RGBA2RGB);
-  cv.cvtColor(hsv,hsv,cv.COLOR_RGB2HSV);
+    window.sendPrompt = async function () {
+      const apiKey = (localStorage.getItem(STORAGE.API_KEY) || document.getElementById("apiKeyInput").value).trim();
+      const model = document.getElementById("modelSelect").value || "gemini-2.5-flash";
+      const prompt = document.getElementById("promptInput").value.trim();
+      const replyBox = document.getElementById("replyBox");
 
-  for(let i=0;i<circles.cols;i++){
-   let x=circles.data32F[i*3];
-   let y=circles.data32F[i*3+1];
-   let r=circles.data32F[i*3+2];
+      if (!apiKey) {
+        alert("Vui lòng nhập và lưu Gemini API Key.");
+        return;
+      }
+      if (!prompt) {
+        alert("Vui lòng nhập câu hỏi.");
+        return;
+      }
 
-   let px=Math.max(0,Math.min(hsv.cols-1,Math.round(x)));
-   let py=Math.max(0,Math.min(hsv.rows-1,Math.round(y)));
+      replyBox.textContent = "Đang gọi Gemini API...";
 
-   let pixel=hsv.ucharPtr(py,px);
-   let h=pixel[0], s=pixel[1], v=pixel[2];
-   let type="other";
+      try {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey
+          },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }]
+          })
+        });
 
-   // Phân loại màu
-   if(v>140 && s<70){ type="cue"; }
-   else if((h<15 || h>165) && s>60){ type="red"; }
-   else if(h>=15 && h<=40 && s>60){ type="yellow"; }
+        const data = await res.json();
+        if (!res.ok) {
+          replyBox.textContent = "Lỗi Gemini API: " + (data.error?.message || res.status);
+          return;
+        }
 
-   // Lọc trùng
-   if(balls.some(b=>dist(b,{x,y})<r*1.5))continue;
-   balls.push({x,y,r,type});
-  }
-  hsv.delete();
- }finally{
-  gray.delete();
-  circles.delete();
- }
+        const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || "Không có nội dung trả về.";
+        replyBox.textContent = reply;
 
- cueBall=balls.find(b=>b.type==="cue")||null;
- obstacles=balls.filter(b=>b!==cueBall);
-}
+        // Lấy token từ usageMetadata hoặc ước lượng dự phòng nếu thiếu
+        const usage = data.usageMetadata || {};
+        const promptTokens = usage.promptTokenCount ?? Math.ceil(prompt.length / 4);
+        const candTokens = usage.candidatesTokenCount ?? Math.ceil(reply.length / 4);
+        const totalTokens = usage.totalTokenCount ?? (promptTokens + candTokens);
 
-function pointLineDistance(p,a,b){
- let dx=b.x-a.x,dy=b.y-a.y;
- let len=dx*dx+dy*dy;
- if(len===0)return dist(p,a);
- let t=Math.max(0,Math.min(1, ((p.x-a.x)*dx+(p.y-a.y)*dy)/len ));
- return dist(p,{x:a.x+t*dx,y:a.y+t*dy});
-}
+        const prevUsed = Number(localStorage.getItem(STORAGE.TOKEN_USED) || 0);
+        const newUsed = prevUsed + totalTokens;
+        localStorage.setItem(STORAGE.TOKEN_LAST, String(totalTokens));
+        localStorage.setItem(STORAGE.TOKEN_USED, String(newUsed));
+        updateTokenUI();
 
-function isBlocked(a,b,ignore){
- return obstacles.some(ball=>{
-  if(ball===ignore)return false;
-  return pointLineDistance(ball,a,b)<ball.r*1.5; // Bán kính cản nhỏ lại
- });
-}
+        // Lưu lịch sử lên Firebase Realtime Database nếu đã đăng nhập
+        if (currentUser) {
+          const authQuery = await getAuthQueryParam();
+          const dbUrl = `${firebaseConfig.databaseURL}/ai_logs/${currentUser.uid}.json${authQuery}`;
+          const dbRes = await fetch(dbUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              prompt,
+              reply,
+              model,
+              promptTokens,
+              candTokens,
+              totalTokens,
+              createdAt: Date.now()
+            })
+          });
 
-function calculateAim(){
- selectedTarget=null;
- if(!cueBall || !pockets.length)return;
+          if (dbRes.ok) {
+            loadHistory();
+          } else {
+            replyBox.textContent += "\n\n[Cảnh báo] Đã nhận phản hồi AI nhưng lưu Firebase thất bại (kiểm tra Rules & UID).";
+          }
+        } else {
+          replyBox.textContent += "\n\n[Lưu ý] Bạn chưa đăng nhập Firebase Auth nên tin nhắn chưa lưu vào lịch sử đám mây.";
+        }
+      } catch (err) {
+        replyBox.textContent = "Lỗi kết nối: " + err.message;
+      }
+    };
 
- let candidates=balls.filter(b=> b!==cueBall && b.type!=="other" );
- let bestScore=Infinity;
- let best=null;
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
 
- for(let target of candidates){
-  for(let pocket of pockets){
-   const dx=pocket.x-target.x;
-   const dy=pocket.y-target.y;
-   const d=Math.hypot(dx,dy);
-   if(d<1)continue;
+    onAuthStateChanged(auth, async (user) => {
+      currentUser = user;
+      const statusEl = document.getElementById("authStatus");
+      if (user) {
+        statusEl.textContent = `Đã đăng nhập: ${user.email} | UID: ${user.uid}`;
+        loadHistory();
+      } else {
+        statusEl.textContent = "Trạng thái: Chưa đăng nhập.";
+        document.getElementById("historyList").textContent = "Vui lòng đăng nhập để xem lịch sử trò chuyện.";
+      }
+    });
 
-   const ux=dx/d,uy=dy/d;
-   const radius=target.r+cueBall.r;
-   const ghost={ x:target.x-ux*radius, y:target.y-uy*radius };
-
-   if(isBlocked(target,pocket,target) || isBlocked(cueBall,ghost,target)) continue;
-
-   let score=dist(cueBall,ghost)+d*0.3;
-   if(score<bestScore){
-    bestScore=score;
-    best={ target,pocket,ghost, blocked:false, distance:d };
-   }
-  }
- }
-
- if(!best && candidates.length>0){
-  let target=candidates.sort((a,b)=>dist(cueBall,a)-dist(cueBall,b))[0];
-  if(target && pockets.length>0){
-   let pocket=pockets.reduce((a,b)=> dist(target,a)<dist(target,b)?a:b );
-   const dx=pocket.x-target.x;
-   const dy=pocket.y-target.y;
-   const d=Math.hypot(dx,dy)||1;
-   best={
-    target,pocket,
-    ghost:{ x:target.x-(dx/d)*(target.r+cueBall.r), y:target.y-(dy/d)*(target.r+cueBall.r) },
-    blocked:true, distance:d
-   };
-  }
- }
- selectedTarget=best;
-}
-
-function processFrame(){
- offCtx.drawImage(video,0,0,off.width,off.height);
- let src=cv.imread(off);
- try{
-  detectBalls(src);
-  if(aiming){ calculateAim(); }else{ selectedTarget=null; }
-  document.getElementById("balls").textContent="Bi: "+balls.length;
- }finally{
-  src.delete();
- }
-}
-
-function line(a,b,color,width=2,dash=[]){
- ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y);
- ctx.strokeStyle=color; ctx.lineWidth=width; ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]);
-}
-function circle(p,r,color,dash=[]){
- ctx.beginPath(); ctx.arc(p.x,p.y,r,0,Math.PI*2);
- ctx.strokeStyle=color; ctx.lineWidth=2; ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]);
-}
-
-function drawOverlay(){
- ctx.save();
- 
- // Vẽ 6 lỗ
- pockets.forEach((p,i)=>{
-  circle(p,9,"#f39c12");
-  ctx.fillStyle="#fff"; ctx.font="bold 13px Arial";
-  ctx.fillText("L"+(i+1),p.x+10,p.y-10);
- });
-
- // Vẽ bóng
- balls.forEach((b,i)=>{
-  let color=b.type==="cue"?COLORS.cue: b.type==="red"?COLORS.target: b.type==="yellow"?COLORS.yellow:"#fff";
-  circle(b,b.r+3,color);
-  ctx.fillStyle="#fff"; ctx.font="11px Arial";
-  ctx.fillText(String(i+1),b.x+b.r+3,b.y);
- });
-
- // Vẽ AI Aim
- if(aiming && cueBall && selectedTarget){
-  const s=selectedTarget, t=s.target, p=s.pocket, g=s.ghost;
-  line(t,p,COLORS.path,3,[10,7]);
-  line(cueBall,g,"#f1c40f",3,[10,6]);
-  circle(g,cueBall.r,COLORS.ghost,[6,5]);
-  circle(g,4,"#f1c40f");
-  circle(t,t.r+7,"#e74c3c");
-  
-  const dx=t.x-g.x, dy=t.y-g.y, d=Math.hypot(dx,dy)||1;
-  line({x:t.x+(dx/d)*t.r,y:t.y+(dy/d)*t.r},{x:t.x+(dx/d)*80,y:t.y+(dy/d)*80},"#2ecc71",2,[5,5]);
-
-  ctx.fillStyle="#fff"; ctx.font="bold 15px Arial";
-  ctx.fillText(s.blocked?"⚠ Có thể bị cản":"✓ Đường thông", 20, 30);
- }else if(aiming){
-  ctx.fillStyle="#fff"; ctx.font="bold 15px Arial";
-  ctx.fillText(!cueBall?"Không tìm thấy bi cái":"Chưa tìm được bi mục tiêu phù hợp", 20, 30);
- }
- ctx.restore();
-}
-</script>
+    initFromStorage();
+  </script>
 </body>
 </html>
