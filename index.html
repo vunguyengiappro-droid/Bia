@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<title>AI Cá Nhân — Claude</title>
+<title>Bác Giáp</title>
 <style>
   :root {
     --bg: #faf9f5;
@@ -40,7 +40,9 @@
   .app { display: flex; height: 100%; }
 
   /* Sidebar */
-  .sidebar { width: 272px; background: var(--sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; transition: transform .2s ease; }
+  .sidebar { width: 272px; background: var(--sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; transition: margin-left .3s cubic-bezier(.32,.72,0,1), transform .3s cubic-bezier(.32,.72,0,1), box-shadow .3s; }
+  .app.collapsed .sidebar { margin-left: -273px; }
+  .backdrop { display: none; }
   .brand { display: flex; align-items: center; gap: 10px; padding: 18px 16px 8px; font-family: var(--serif); font-size: 20px; font-weight: 500; }
   .brand .logo { width: 26px; height: 26px; color: var(--accent); }
   .new-chat { margin: 10px 12px; padding: 10px 12px; border: 1px solid var(--border); background: var(--surface); border-radius: 10px; display: flex; align-items: center; gap: 8px; font-weight: 500; }
@@ -68,7 +70,8 @@
   /* Main */
   .main { flex: 1; display: flex; flex-direction: column; min-width: 0; padding-top: env(safe-area-inset-top, 0px); }
   .topbar { display: flex; align-items: center; gap: 10px; padding: 10px 16px; }
-  .menu-btn { display: none; border: none; background: none; font-size: 22px; padding: 4px 8px; }
+  .menu-btn { display: grid; place-items: center; border: none; background: none; width: 36px; height: 36px; border-radius: 9px; color: var(--muted); transition: background .15s, color .15s; }
+  .menu-btn:hover { background: rgba(127,127,120,.16); color: var(--text); }
   .model-pick { margin-left: auto; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 10px; padding: 7px 10px; font: inherit; font-size: 13.5px; }
   .chat { flex: 1; overflow-y: auto; padding: 8px 16px 24px; }
   .thread { max-width: 760px; margin: 0 auto; }
@@ -110,6 +113,21 @@
   .send.stop { background: var(--text); color: var(--bg); }
   .hint { max-width: 760px; margin: 6px auto 0; text-align: center; font-size: 12px; color: var(--muted); }
 
+  /* Mượt hơn */
+  .conv, .new-chat, .btn, .user-row, .send, .model-pick { transition: background .15s, border-color .15s, transform .12s, opacity .15s; }
+  .send:active:not(:disabled), .btn:active, .new-chat:active { transform: scale(.96); }
+  .composer { transition: border-color .2s, box-shadow .2s; }
+  .composer:focus-within { box-shadow: 0 4px 24px rgba(31,30,29,.11); }
+  .msg { animation: rise .28s cubic-bezier(.2,.7,.3,1); }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .overlay { opacity: 0; transition: opacity .2s; }
+  .overlay.open { opacity: 1; }
+  .overlay.open .modal { animation: pop .22s cubic-bezier(.2,.7,.3,1); }
+  @keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+  .chat::-webkit-scrollbar, .conv-list::-webkit-scrollbar { width: 8px; }
+  .chat::-webkit-scrollbar-thumb, .conv-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  @media (prefers-reduced-motion: reduce) { .msg, .overlay.open .modal { animation: none; } .sidebar, .backdrop { transition: none !important; } }
+
   /* Modal */
   .overlay { position: fixed; inset: 0; background: rgba(20,20,19,.45); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
   .overlay.open { display: flex; }
@@ -137,7 +155,9 @@
   @media (max-width: 800px) {
     .sidebar { position: fixed; z-index: 40; inset: 0 auto 0 0; transform: translateX(-100%); padding-top: env(safe-area-inset-top, 0px); }
     .sidebar.open { transform: none; box-shadow: var(--shadow); }
-    .menu-btn { display: block; }
+    .app.collapsed .sidebar { margin-left: 0; }
+    .backdrop { display: block; position: fixed; inset: 0; z-index: 35; background: rgba(20,20,19,.4); opacity: 0; pointer-events: none; transition: opacity .3s; }
+    .sidebar.open + .backdrop { opacity: 1; pointer-events: auto; }
     .welcome { margin-top: 8vh; }
     .welcome h1 { font-size: 28px; }
     .stats { grid-template-columns: 1fr; }
@@ -149,7 +169,7 @@
   <aside class="sidebar" id="sidebar">
     <div class="brand">
       <svg class="logo" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 6.1L20 6l-3.2 5.4L22 14l-6.3.6L17 21l-5-3.8L7 21l1.3-6.4L2 14l5.2-2.6L4 6l6.1 2.1z"/></svg>
-      AI Cá Nhân
+      Bác Giáp
     </div>
     <button class="new-chat" onclick="newChat()">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
@@ -168,10 +188,11 @@
       </button>
     </div>
   </aside>
+  <div class="backdrop" onclick="closeSidebar()"></div>
 
   <main class="main">
     <div class="topbar">
-      <button class="menu-btn" onclick="toggleSidebar()" aria-label="Mở menu">☰</button>
+      <button class="menu-btn" onclick="toggleSidebar()" aria-label="Mở/đóng thanh bên"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
       <select class="model-pick" id="modelSelect" onchange="onModelChange()" aria-label="Model">
         <option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
         <option value="claude-opus-5-5">Claude Opus 5.5</option>
@@ -182,7 +203,7 @@
     <div class="chat" id="chat">
       <div class="welcome" id="welcome">
         <svg class="logo" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 6.1L20 6l-3.2 5.4L22 14l-6.3.6L17 21l-5-3.8L7 21l1.3-6.4L2 14l5.2-2.6L4 6l6.1 2.1z"/></svg>
-        <h1>Hôm nay bạn muốn hỏi gì?</h1>
+        <h1>Bác Giáp nghe đây, cháu hỏi gì nào?</h1>
         <p>Hội thoại được lưu vào tài khoản Firebase của bạn.</p>
       </div>
       <div class="thread" id="thread"></div>
@@ -190,7 +211,7 @@
 
     <div class="composer-wrap">
       <div class="composer">
-        <textarea id="promptInput" rows="1" placeholder="Nhắn cho Claude..." oninput="autoGrow(this)" onkeydown="onKey(event)"></textarea>
+        <textarea id="promptInput" rows="1" placeholder="Nhắn cho Bác Giáp..." oninput="autoGrow(this)" onkeydown="onKey(event)"></textarea>
         <button class="send" id="sendBtn" onclick="onSendClick()" aria-label="Gửi">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
         </button>
@@ -336,7 +357,16 @@
   }
   window.openSettings = () => $("settingsOverlay").classList.add("open");
   window.closeSettings = () => $("settingsOverlay").classList.remove("open");
-  window.toggleSidebar = () => $("sidebar").classList.toggle("open");
+  const isMobile = () => matchMedia("(max-width: 800px)").matches;
+  window.toggleSidebar = () => {
+    if (isMobile()) $("sidebar").classList.toggle("open");
+    else document.querySelector(".app").classList.toggle("collapsed");
+  };
+  window.closeSidebar = () => $("sidebar").classList.remove("open");
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") { closeSettings(); closeSidebar(); }
+  });
+  $("chat").addEventListener("click", () => { if (isMobile()) closeSidebar(); });
   window.onModelChange = () => localStorage.setItem(S.MODEL, $("modelSelect").value);
   window.saveSettings = () => {
     const budget = Math.max(1000, Number($("tokenBudgetInput").value || 100000));
@@ -519,7 +549,7 @@
           "anthropic-version": "2023-06-01",
           "anthropic-dangerous-direct-browser-access": "true"
         },
-        body: JSON.stringify({ model, max_tokens: 4096, stream: true, messages })
+        body: JSON.stringify({ model, max_tokens: 4096, stream: true, system: "Bạn tên là Bác Giáp, trợ lý AI cá nhân của người dùng. Trả lời bằng tiếng Việt, thân thiện, rõ ràng, trừ khi người dùng dùng ngôn ngữ khác.", messages })
       });
       if (!res.ok) {
         let msg = res.status;
